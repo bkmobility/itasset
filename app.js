@@ -1,4 +1,4 @@
-/* IT 자산관리시스템 v1.9.56 - 관리자 웹 (정적 페이지, Supabase 연동)
+/* IT 자산관리시스템 v1.9.57 - 관리자 웹 (정적 페이지, Supabase 연동)
    v1.9.15: "IP 관리" 메뉴 1차 — IP 대장(요약/목록/대역 현황), 점검(자동) 계산, 조회 전용 마스킹.
    v1.9.16: "IP 관리" 2차 — RPA PC 탭, 엑셀 내보내기(ExcelJS, 10개 시트, 값만/서식·보호 없음), 요약 도넛차트.
    v1.9.17: IP 요약 도넛 카드 16개(속초사업단·전략채널지원파트·본사직할 제외)로 확장, 대시보드 하단 3칸(소속별 등록 IP 카드 추가),
@@ -443,7 +443,7 @@
     }).join('');
     var soon = ['소프트웨어·라이선스', '수명주기·보증', '신청·승인'].map(function (t) { return '<div class="soon">' + t + '<i>예정</i></div>'; }).join('');
     $app.innerHTML = (DEMO ? '<div class="demo">데모 모드 — 예시 데이터이며 저장되지 않습니다. config.js 에 Supabase 정보를 넣으면 실제 데이터가 표시됩니다.</div>' : '') +
-      '<div class="layout"' + (DEMO ? ' style="height:calc(100vh - 26px)"' : '') + '><div class="side"><a class="brand" href="https://bkmobility.github.io/itasset/">IT Asset<span>v1.9.56</span></a><div class="nav">' + nav + '<div class="sep">다음 버전</div>' + soon + '</div></div>' +
+      '<div class="layout"' + (DEMO ? ' style="height:calc(100vh - 26px)"' : '') + '><div class="side"><a class="brand" href="https://bkmobility.github.io/itasset/">IT Asset<span>v1.9.57</span></a><div class="nav">' + nav + '<div class="sep">다음 버전</div>' + soon + '</div></div>' +
       '<div class="main"><div class="top"><div class="gswrap"><input type="search" id="gs" class="gs" autocomplete="off" placeholder="통합 검색 (자산·IP·인사 전체) (Enter)" value="' + esc(F.q) + '"><div class="gsdrop" id="gsdrop" style="display:none"></div></div><a class="btn sm qrtop" href="#/scan" title="자산 QR 스티커 스캔 (모든 전산장비)">▣ QR 스캔</a><div class="sp"></div><div class="who" title="' + esc(adminLabel()) + '">' + whoHtml() + '</div>' + (DEMO ? '' : '<button class="btn sm" id="logout">로그아웃</button>') + '</div><div class="content" id="view">' + (isViewer() ? '<div class="vbanner">조회 전용 계정입니다. 수정·업로드·처리·QR 출력 기능은 사용할 수 없습니다.</div>' : '') + html + '</div></div></div>';
     document.body.classList.toggle('viewer', isViewer());
     var gs = $('#gs'), gsdrop = $('#gsdrop');   // v1.9.31: Frame 28 — 통합 검색(자산·IP·인사 동시 검색) 드롭다운
@@ -646,7 +646,7 @@
     return (s0 > 0 ? '…' : '') + esc(text.slice(s0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length, e0)) + (e0 < text.length ? '…' : '');
   }
   var ACOL = {
-    asset_no: { f: function (a) { return a.asset_no; }, t: 's', l: '관리번호' }, category: { f: function (a) { return a.category; }, t: 's', l: '자산분류' },
+    asset_no: { f: function (a) { return a.asset_no; }, t: 's', l: '관리번호' }, serial_no: { f: function (a) { return a.serial_no; }, t: 's', l: '시리얼 번호' }, category: { f: function (a) { return a.category; }, t: 's', l: '자산분류' },
     manufacturer: { f: function (a) { return a.manufacturer; }, t: 's', l: '제조사' }, model: { f: function (a) { return a.model; }, t: 's', l: '모델명' },
     mfg_ym: { f: function (a) { return a.mfg_ym; }, t: 'd', l: '제조년월' }, status: { f: function (a) { return a.status; }, t: 's', l: '자산상태' },
     user_name: { f: function (a) { return a.user_name; }, t: 's', l: '사용자명' }, dept: { f: function (a) { return a.dept; }, t: 's', l: '소속명' }, company: { f: function (a) { return a.company; }, t: 's', l: '회사' },
@@ -704,9 +704,9 @@
       var nameExtra = (!qLow && monBadge(a) ? '<div>' + monBadge(a) + '</div>' : '');
       var vw = isViewer();
       return '<tr class="clk" data-no="' + esc(a.asset_no) + '"><td><input type="checkbox" class="sel" data-no="' + esc(a.asset_no) + '"' + (F.sel[a.asset_no] ? ' checked' : '') + '></td>' +
-        '<td>' + esc(a.company || '') + '</td><td>' + esc(a.dept) + '</td>' +
+        '<td>' + esc(a.dept) + '</td>' +
         '<td>' + esc(vw ? mkName(a.user_name) : a.user_name) + (a.user_mismatch ? ' ' + badge('불일치', 'warn') : '') + '</td><td>' + esc(a.title) + '</td>' +
-        '<td class="mono">' + esc(a.asset_no) + '</td>' + hitCell + '<td>' + esc(a.category) + '</td><td>' + esc(a.manufacturer) + '</td><td>' + esc(a.model) + '</td><td>' + esc(a.mfg_ym) + '</td><td>' + esc(a.status) + '</td><td>' + warrantyBadge(a.warr_end, a.warr_calc) + '</td>' +
+        '<td class="mono">' + esc(a.asset_no) + '</td><td class="mono">' + esc(a.serial_no || '') + '</td>' + hitCell + '<td>' + esc(a.category) + '</td><td>' + esc(a.manufacturer) + '</td><td>' + esc(a.model) + '</td><td>' + esc(a.mfg_ym) + '</td><td>' + esc(a.status) + '</td><td>' + warrantyBadge(a.warr_end, a.warr_calc) + '</td>' +
         '<td class="auto">' + esc(vw ? mkPc(cName) : cName) + nameExtra + '</td><td class="auto mono">' + esc(vw ? mkIp(cIp) : cIp) + '</td><td class="auto">' + esc(a.category === '모니터' ? monSpec(a) : specStr(a)) + '</td><td class="auto">' + (cSeen ? seenHtml(cSeen) + (!a.last_seen && dPc ? '<div class="note" style="font-size:10.5px">연결 PC 기준</div>' : '') : seenHtml(a.last_seen)) + '</td></tr>';   // v1.9.28: 열 순서 변경(회사·소속명·사용자명·직책 → 관리번호~제조년월 묶음 → 자산상태·보증 → 나머지)
     }).join('') || '<tr><td colspan="17" class="note" style="padding:24px;text-align:center">조건에 맞는 자산이 없습니다.</td></tr>';
     var nsel = Object.keys(F.sel).length;
@@ -730,7 +730,7 @@
     var assetDefSortBar = (!SORT.assets || !ACOL[SORT.assets.k]) ? '<div class="sortbar"><span class="fchip on">정렬: 소속 → 자산분류 (기본)</span></div>' : '';   // v1.9.26
     var innerHtml = (
       chipHtml + bulk + assetDefSortBar +
-      sortBar('assets', ACOL, list.length) + '<div class="tscroll"><table class="tbl ctr"><thead><tr><th><input type="checkbox" id="all"></th>' + thS('assets', 'company', '회사') + thS('assets', 'dept', '소속명') + thS('assets', 'user_name', '사용자명') + thS('assets', 'title', '직책') + thS('assets', 'asset_no', '관리번호') + (qLow ? '<th>일치한 항목</th>' : '') + thS('assets', 'category', '자산분류') + thS('assets', 'manufacturer', '제조사') + thS('assets', 'model', '모델명') + thS('assets', 'mfg_ym', '제조년월') + thS('assets', 'status', '자산상태') + thS('assets', 'warr', '보증 (제조년월+5년)') + thS('assets', 'pc_name', '컴퓨터 이름', 'auto') + thS('assets', 'ip', 'IP', 'auto') + thS('assets', 'spec', '사양', 'auto') + thS('assets', 'last_seen', '최종 확인', 'auto') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +   // v1.9.28: 열 순서 변경(Frame 19 채택)
+      sortBar('assets', ACOL, list.length) + '<div class="tscroll"><table class="tbl ctr"><thead><tr><th><input type="checkbox" id="all"></th>' + thS('assets', 'dept', '소속명') + thS('assets', 'user_name', '사용자명') + thS('assets', 'title', '직책') + thS('assets', 'asset_no', '관리번호') + thS('assets', 'serial_no', '시리얼 번호') + (qLow ? '<th>일치한 항목</th>' : '') + thS('assets', 'category', '자산분류') + thS('assets', 'manufacturer', '제조사') + thS('assets', 'model', '모델명') + thS('assets', 'mfg_ym', '제조년월') + thS('assets', 'status', '자산상태') + thS('assets', 'warr', '보증 (제조년월+5년)') + thS('assets', 'pc_name', '컴퓨터 이름', 'auto') + thS('assets', 'ip', 'IP', 'auto') + thS('assets', 'spec', '사양', 'auto') + thS('assets', 'last_seen', '최종 확인', 'auto') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +   // v1.9.28: 열 순서 변경(Frame 19 채택)
       '<div class="pager"><span>' + (list.length ? ((F.page - 1) * PS + 1) + '–' + Math.min(list.length, F.page * PS) : 0) + ' / ' + list.length.toLocaleString() + '건</span><span><button class="btn sm" id="prev"' + (F.page <= 1 ? ' disabled' : '') + '>‹ 이전</button> ' + F.page + ' / ' + pages + ' <button class="btn sm" id="next"' + (F.page >= pages ? ' disabled' : '') + '>다음 ›</button></span></div>'
     );
     // v1.9.2: 위쪽 [QR코드 출력] — 선택한 항목이 있으면 선택한 것만, 없으면 검색·조건으로 걸러진 목록 전체
@@ -751,7 +751,8 @@
       sel('cat', '자산분류: 전체', cats, F.cat) + sel('status', '자산상태: 전체', stats, F.status) +
       '<select id="collect"><option value="">수집상태: 전체</option><option value="today"' + (F.collect === 'today' ? ' selected' : '') + '>오늘 확인</option><option value="stale"' + (F.collect === 'stale' ? ' selected' : '') + '>7일 이상 미확인</option><option value="none"' + (F.collect === 'none' ? ' selected' : '') + '>미수집 PC</option><option value="mismatch"' + (F.collect === 'mismatch' ? ' selected' : '') + '>사용자 불일치</option></select>' +
       (F.cat === '모니터' ? '<select id="linkst"><option value="">연결 상태: 전체</option><option value="linked"' + (F.linkst === 'linked' ? ' selected' : '') + '>연결됨</option><option value="unlinked"' + (F.linkst === 'unlinked' ? ' selected' : '') + '>미연결</option></select>' + (!isViewer() ? '<button class="btn" id="b-relink" type="button">⟳ 전체 재매칭</button>' : '') : '') +
-      '<button class="btn pri" id="qrtop">QR코드 출력</button><button class="btn" id="xl">엑셀 다운로드</button><button class="btn pri wonly" id="a_new" type="button">＋ 직접 등록</button></div>' +   // v1.9.29: 상단 상시 노출 "전체 삭제…" 버튼 제거 — "전체 선택 ▾" 안의 m-del로만 남김
+      '<button class="btn pri" id="qrtop">QR코드 출력</button><button class="btn" id="xl">엑셀 다운로드</button><button class="btn wonly" id="a_new" type="button">＋ 직접 등록</button>' +
+      '<span class="allwrap wonly" style="position:relative"><button class="btn pri" id="a_bulk_menu_btn" type="button" style="white-space:nowrap">＋ 일괄 등록 ▾</button><div class="allmenu" id="a_bulk_menu" hidden><a id="a_bulk_tpl">양식 다운로드</a><a id="a_bulk_go">일괄 등록하기</a></div></span></div>' +   // v1.9.29: 상단 상시 노출 "전체 삭제…" 버튼 제거 — "전체 선택 ▾" 안의 m-del로만 남김 · v1.9.57: "＋ 일괄 등록" 메뉴 추가(양식 다운로드·일괄 등록하기)
       '<div class="note" style="margin:6px 0">기존 시스템 항목 · <span style="color:#0f6cbd">파란 배경 = 프로그램이 자동으로 채우는 항목</span> · <span class="dot" style="background:#1e8e3e"></span>오늘 <span class="dot" style="background:#faad14"></span>3일 이상 <span class="dot" style="background:#c42b1c"></span>7일 이상 미확인</div>' +
       '<div id="alist">' + innerHtml + '</div>');
     function sel(id, ph, opts, cur) { return '<select id="' + id + '"><option value="">' + ph + '</option>' + opts.map(function (o) { return '<option' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; }
@@ -819,6 +820,73 @@
     bindList();
     $('#xl').onclick = function () { exportXlsx(filtered(), '자산목록'); };
     $('#a_new').onclick = function () { location.hash = '#/asset-new'; };
+    var bmBtn = $('#a_bulk_menu_btn');
+    if (bmBtn) {
+      bmBtn.onclick = function (e) { e.stopPropagation(); var m = $('#a_bulk_menu'); m.hidden = !m.hidden; };
+      document.addEventListener('click', function (e) { var m = document.getElementById('a_bulk_menu'); if (m && !m.hidden && e.target !== bmBtn) m.hidden = true; });
+      $('#a_bulk_tpl').onclick = function () { $('#a_bulk_menu').hidden = true; assetBulkTemplate(); };
+      $('#a_bulk_go').onclick = function () { $('#a_bulk_menu').hidden = true; assetBulkImportDialog(); };
+    }
+  }
+  // ---------- v1.9.57: 자산 일괄 등록 (엑셀로 여러 건 한 번에, 관리번호는 자동 채번) ----------
+  function assetBulkTemplate() {
+    var ws = XLSX.utils.aoa_to_sheet([['자산코드', '자산분류', '제조사', '모델명', '제조년월', '자산상태', '사용자명', '사용자 ID', '소속명', '회사', '직책', '위치', '구매일', '보증만료', '시리얼 번호', '비고'], ['', 'PC', 'TETRA', 'TT-DS555S16-P4VNO', '2026-11', '유휴', '', '', '', 'A+에셋', '', '', '', '', 'APLUSGA-2611-0320', '(예시 행 — 지우고 입력하세요. 자산코드는 비워 두면 등록할 때 자동으로 채번됩니다)']]);
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sheet1'); XLSX.writeFile(wb, '자산_일괄등록_양식.xlsx');
+  }
+  function assetBulkImportDialog() {
+    if (isViewer()) { toast('조회 전용 계정은 자산을 등록할 수 없습니다.'); return; }
+    var d = openModal('<div class="mh"><b>자산 일괄 등록</b><button class="mx" type="button">✕</button></div>' +
+      '<div class="note" style="margin-bottom:10px">엑셀에 "회사" 열이 없으면, 아래에서 고른 회사가 파일 전체(관리번호 자동 채번 대상)에 적용됩니다.</div>' +
+      '<div class="row wrap" style="margin-bottom:10px"><div style="font-size:12px;color:#5c6372">회사 (엑셀에 회사 열이 없을 때 적용)</div><select id="bi_co">' + CO.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select>' +
+      '<input type="file" id="bi_file" accept=".xlsx,.xls,.csv"></div>' +
+      '<div id="bi_body"></div>', 760);
+    $('#bi_file', d.d).onchange = function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var body = $('#bi_body', d.d);
+        try {
+          var p = parseSheet(rd.result, ASSET_MAP, 'asset_no', true);
+          if (!p.cols.length) { body.innerHTML = '<div class="err">항목을 찾지 못했습니다. 첫 줄이 항목 이름(관리번호/자산코드 등)인지 확인하세요.</div>'; return; }
+          if (!p.rows.length) { body.innerHTML = '<div class="err">가져올 행이 없습니다.</div>'; return; }
+          var by = {}; S.assets.forEach(function (a) { if (a.serial_no) by[a.serial_no.toUpperCase()] = a; });
+          function draw() {
+            var co = $('#bi_co', d.d).value;
+            var rows = p.rows.map(function (r) { return Object.assign({}, r); });
+            rows.forEach(function (r) { if (!r.company) r.company = co; });
+            var newCnt = rows.filter(function (r) { return !r.asset_no; }).length, updCnt = rows.length - newCnt;
+            var tr = rows.map(function (r, i) {
+              var dupA = r.serial_no ? by[r.serial_no.toUpperCase()] : null;
+              var dup = !!dupA;
+              return '<tr style="' + (dup ? 'background:#fff8e1' : '') + '"><td><input type="checkbox" class="bichk" data-i="' + i + '"' + (dup ? '' : ' checked') + '></td>' +
+                '<td class="mono">' + esc(r.asset_no || '(자동 채번)') + '</td><td>' + esc(r.category || '') + '</td><td>' + esc((r.manufacturer || '') + ' ' + (r.model || '')) + '</td><td class="mono">' + esc(r.serial_no || '') + '</td><td>' + esc((r.user_id || '') + ' ' + (r.user_name || '')) + '</td>' +
+                '<td>' + (dup ? '<span style="color:#8a6d00;font-weight:600">⚠ 시리얼 번호 이미 등록됨(' + esc(dupA.asset_no) + ') — 기본 제외</span>' : (r.asset_no ? '<span style="color:#5c6372">기존 번호(갱신)</span>' : '<span style="color:#1e8e3e">신규</span>')) + '</td></tr>';
+            }).join('');
+            body.innerHTML = '<div class="note" style="margin-bottom:6px"><b>' + f.name + '</b> · 신규 등록 ' + newCnt.toLocaleString() + '건(자동 채번, 회사: ' + esc(co) + ') · 기존 번호 갱신 ' + updCnt.toLocaleString() + '건</div>' +
+              '<div style="max-height:360px;overflow:auto"><table class="tbl"><thead><tr><th></th><th>관리번호</th><th>자산분류</th><th>제조사/모델명</th><th>시리얼 번호</th><th>사용자ID/사용자명</th><th>상태</th></tr></thead><tbody id="bilist">' + tr + '</tbody></table></div>' +
+              '<div class="mf"><button class="btn" id="bi_cancel" type="button">취소</button><button class="btn pri" id="bi_ok" type="button">체크된 항목 등록</button></div>';
+            $('#bi_cancel', d.d).onclick = d.close;
+            $('#bi_ok', d.d).onclick = async function () {
+              var checks = $$('.bichk', d.d), chosen = []; checks.forEach(function (c) { if (c.checked) chosen.push(rows[+c.dataset.i]); });
+              if (!chosen.length) { toast('등록할 항목을 선택하세요.'); return; }
+              var btn = this; btn.disabled = true; btn.textContent = '등록 중…';
+              try {
+                needWrite();
+                var needNo = chosen.filter(function (r) { return !r.asset_no; });
+                if (needNo.length) nextAssetNoBatch(needNo, co);
+                chosen.forEach(function (r) { r.asset_no = r.asset_no.toUpperCase(); r.status = r.status || '사용중'; });
+                await auditPost({ action: 'import', target: '자산 대장 · 일괄 등록', summary: '자산 일괄 등록 · ' + chosen.length.toLocaleString() + '건', detail: { via: '자산 관리 · 일괄 등록', note: esc(f.name) + ' · 회사 ' + co } });
+                await dbUpsert('assets', chosen, 'asset_no');
+                await loadAll(); d.close(); toast(chosen.length.toLocaleString() + '건을 등록했습니다.'); pageAssets();
+              } catch (er) { fail(er); btn.disabled = false; btn.textContent = '체크된 항목 등록'; }
+            };
+          }
+          draw();
+          $('#bi_co', d.d).onchange = draw;
+        } catch (er) { fail(er); }
+      };
+      rd.readAsArrayBuffer(f);
+    };
   }
   function exportXlsx(list, name, silent) {
     var rows = list.map(function (a) {
@@ -869,21 +937,33 @@
   }
 
   // ---------- QR 라벨 출력 (v1.9.2: 출력 대상·라벨 크기·여러 쪽) ----------
-  var QRS = { small: { n: '작게', mm: 25, qr: 18, cols: 6, rows: 10 }, normal: { n: '보통', mm: 35, qr: 26, cols: 5, rows: 7 }, large: { n: '크게', mm: 45, qr: 36, cols: 4, rows: 5 } };
-  var QRO = { size: 'normal', text: true, border: true, crisp: false }, QR_CHUNK = 500;
+  // v1.9.57: 라벨 크기 — 작게·보통·크게 고정 3개를 없애고 "기본값"(폼텍 라벨 LS-3104) + "사용자 정의"(최대 4개, 기본값 포함 최대 5개)로 개편
+  var QR_DEFAULT = { n: '기본값 (폼텍 라벨)', w: 62.7, h: 30.1, qr: 20, cols: 3, rows: 9 };
+  function qrCustomList() { try { return JSON.parse(localStorage.getItem('qr_custom_sizes') || '[]'); } catch (e) { return []; } }
+  function qrCustomSave(list) { try { localStorage.setItem('qr_custom_sizes', JSON.stringify(list)); } catch (e) { } }
+  function buildQRS() { var out = { 'default': QR_DEFAULT }; qrCustomList().forEach(function (c, i) { out['c' + i] = c; }); return out; }
+  var QRS = buildQRS();
+  var QRO = { size: 'default', text: true, border: true, crisp: false }, QR_CHUNK = 500;
   function printQr(nos, o) {
-    o = o || QRO; var s0 = QRS[o.size] || QRS.normal, per = s0.cols * s0.rows;
+    o = o || QRO; var s0 = QRS[o.size] || QRS['default'] || QR_DEFAULT, per = s0.cols * s0.rows;
+    var aBy = {}; S.assets.forEach(function (a) { aBy[a.asset_no] = a; });
     logExport('QR 라벨', nos.length, 'QR 라벨 출력');
     var w = window.open('', '_blank'); if (!w) { toast('팝업이 차단되었습니다. 허용 후 다시 시도하세요.'); return; }
     var pages = '';
     for (var i = 0; i < nos.length; i += per) {
-      pages += '<div class="pg">' + nos.slice(i, i + per).map(function (no) { var q = qrcode(0, 'M'); q.addData(no); q.make(); return '<div class="l">' + q.createSvgTag({ cellSize: 3, margin: 0 }) + (o.text ? '<div class="t">' + esc(no) + '</div>' : '') + '</div>'; }).join('') + '</div>';
+      pages += '<div class="pg">' + nos.slice(i, i + per).map(function (no) {
+        var q = qrcode(0, 'M'); q.addData(no); q.make();
+        var a = aBy[no] || {}, line2 = [a.manufacturer, a.model].filter(Boolean).join(' '), line3 = a.serial_no ? 'S/N ' + a.serial_no : 'S/N 없음';
+        return '<div class="l">' + q.createSvgTag({ cellSize: 3, margin: 0 }) + '<div class="tw"><div class="t1">' + esc(no) + '</div>' + (line2 ? '<div class="t2">' + esc(line2) + '</div>' : '') + '<div class="t3">' + esc(line3) + '</div></div></div>';
+      }).join('') + '</div>';
     }
     var css = '@page{size:A4 portrait;margin:10mm}body{margin:0;font-family:"Malgun Gothic",sans-serif}.bar{padding:8px 12px;background:#f3f6fa;border-bottom:1px solid #d6dde6;font-size:13px}.bar button{height:30px;padding:0 16px;margin-right:10px}' +
-      '.pg{display:grid;grid-template-columns:repeat(' + s0.cols + ',' + s0.mm + 'mm);grid-auto-rows:' + s0.mm + 'mm;justify-content:center;width:190mm;margin:6mm auto;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}' +
-      '.l{box-sizing:border-box;width:' + s0.mm + 'mm;height:' + s0.mm + 'mm;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;' + (o.border ? 'outline:0.2mm dashed #999;outline-offset:-0.2mm;' : '') + '}' +
-      '.l svg{width:' + s0.qr + 'mm;height:' + s0.qr + 'mm;' + (o.crisp ? 'shape-rendering:crispEdges;' : '') + '}.t{font-size:' + (s0.mm >= 45 ? 9 : s0.mm >= 35 ? 8 : 6) + 'pt;line-height:1.1;margin-top:.6mm;white-space:nowrap}@media print{.bar{display:none}.pg{margin:0 auto}}';
-    w.document.write('<!doctype html><meta charset="utf-8"><title>QR 라벨 ' + nos.length + '개</title><style>' + css + '</style><div class="bar"><button onclick="print()">인쇄</button>' + nos.length.toLocaleString() + '개 · ' + Math.ceil(nos.length / per) + '쪽 · 라벨 ' + s0.mm + 'mm · 인쇄 창에서 배율을 100%(실제 크기)로 맞추세요</div>' + pages);
+      '.pg{display:grid;grid-template-columns:repeat(' + s0.cols + ',' + s0.w + 'mm);grid-auto-rows:' + s0.h + 'mm;justify-content:center;width:190mm;margin:6mm auto;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}' +
+      '.l{box-sizing:border-box;width:' + s0.w + 'mm;height:' + s0.h + 'mm;display:flex;flex-direction:row;align-items:center;gap:1.2mm;padding:0 1.5mm;overflow:hidden;' + (o.border ? 'outline:0.2mm dashed #999;outline-offset:-0.2mm;' : '') + '}' +
+      '.l svg{flex:none;width:' + s0.qr + 'mm;height:' + s0.qr + 'mm;' + (o.crisp ? 'shape-rendering:crispEdges;' : '') + '}' +
+      '.tw{flex:1;min-width:0;line-height:1.3;overflow:hidden}.t1{font-weight:700;font-size:7.5pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t2{font-size:6.3pt;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t3{font-size:6.3pt;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '@media print{.bar{display:none}.pg{margin:0 auto}}';
+    w.document.write('<!doctype html><meta charset="utf-8"><title>QR 라벨 ' + nos.length + '개</title><style>' + css + '</style><div class="bar"><button onclick="print()">인쇄</button>' + nos.length.toLocaleString() + '개 · ' + Math.ceil(nos.length / per) + '쪽 · 라벨 ' + s0.w + '×' + s0.h + 'mm · 인쇄 창에서 배율을 100%(실제 크기)로 맞추세요</div>' + pages);
     w.document.close();
   }
   function openQrDialog(list) {
@@ -891,30 +971,59 @@
     var inRes = list.filter(function (a) { return F.sel[a.asset_no]; }).map(function (a) { return a.asset_no; });
     var outN = Object.keys(F.sel).length - inRes.length, allNos = list.map(function (a) { return a.asset_no; });
     var cond = [F.company && '회사 ' + F.company, F.catg && '유형 ' + F.catg, F.dept && '소속 ' + F.dept, F.cat && '분류 ' + F.cat, F.status && '상태 ' + F.status, F.q.trim() && '검색 "' + F.q.trim() + '"'].filter(Boolean).join(' · ') || '조건 없음(전체)';
-    var mode = inRes.length ? 'sel' : 'all', o = { size: QRO.size, text: QRO.text, border: QRO.border, crisp: QRO.crisp }, ci = 0;
+    var mode = inRes.length ? 'sel' : 'all', o = { size: QRO.size, text: true, border: QRO.border, crisp: QRO.crisp }, ci = 0, showAdd = false;
     var d = document.createElement('div'); d.className = 'mdl';
-    function sizeCard(k) { var z = QRS[k]; return '<label class="qsz' + (o.size === k ? ' on' : '') + '"><input type="radio" name="qs" value="' + k + '"' + (o.size === k ? ' checked' : '') + '> <b>' + z.n + (k === 'normal' ? ' (기본)' : '') + '</b><div>라벨 ' + z.mm + '×' + z.mm + 'mm · QR ' + z.qr + 'mm</div><div class="qn">한 장에 ' + (z.cols * z.rows) + '개 (' + z.cols + '×' + z.rows + ')</div></label>'; }
+    function sizeCard(key, z, removable) {
+      return '<label class="qsz' + (o.size === key ? ' on' : '') + '" style="position:relative"><input type="radio" name="qs" value="' + key + '"' + (o.size === key ? ' checked' : '') + '> <b>' + esc(z.n) + '</b><div>라벨 ' + z.w + '×' + z.h + 'mm · QR ' + z.qr + 'mm</div><div class="qn">한 장에 ' + (z.cols * z.rows) + '개 (' + z.cols + '×' + z.rows + ')</div>' +
+        (removable ? '<button type="button" class="qrm" data-rm="' + key + '" title="삭제" style="position:absolute;top:4px;right:6px;border:none;background:none;color:#8a8f98;cursor:pointer;font-size:12px">✕</button>' : '') + '</label>';
+    }
+    function addFormHtml() {
+      return '<div class="qszaddform" style="border:1px dashed #9aa2ad;border-radius:8px;padding:10px;min-width:220px">' +
+        '<div style="font-weight:600;margin-bottom:8px;font-size:12.5px">사용자 정의 라벨 크기 추가</div>' +
+        '<div style="display:flex;gap:6px;margin-bottom:8px"><div><div class="note">가로(mm)</div><input type="number" id="qa-w" step="0.1" style="width:72px"></div><div><div class="note">세로(mm)</div><input type="number" id="qa-h" step="0.1" style="width:72px"></div><div><div class="note">출력 장수</div><input type="number" id="qa-n" step="1" style="width:72px"></div></div>' +
+        '<div style="display:flex;gap:8px"><button type="button" class="btn sm pri" id="qa-ok">추가</button><button type="button" class="btn sm" id="qa-cancel">취소</button></div></div>';
+    }
     function draw() {
-      var N = mode === 'sel' ? inRes.length : allNos.length, z = QRS[o.size], per = z.cols * z.rows, pg = Math.ceil(N / per), K = Math.ceil(N / QR_CHUNK);
+      QRS = buildQRS();
+      var keys = Object.keys(QRS), N = mode === 'sel' ? inRes.length : allNos.length, z = QRS[o.size] || QR_DEFAULT, per = z.cols * z.rows, pg = Math.ceil(N / per), K = Math.ceil(N / QR_CHUNK);
       if (ci >= K) ci = 0;
+      var szHtml = keys.map(function (k) { return sizeCard(k, QRS[k], k !== 'default'); }).join('') +
+        (showAdd ? addFormHtml() : (keys.length < 5 ? '<div class="qszadd" id="qsz-add" style="border:1px dashed #9aa2ad;border-radius:8px;padding:10px 14px;display:flex;align-items:center;justify-content:center;color:#5c6372;cursor:pointer;text-align:center">+ 사용자 정의 추가</div>' : '<div class="note" style="align-self:center">최대 5개까지 추가할 수 있어요 — 하나를 지우고 다시 추가해 주세요</div>'));
       d.innerHTML = '<div class="mbox"><div class="mh"><b>QR코드 출력</b><button type="button" class="mx" id="q-x">✕</button></div>' +
         '<div class="ms">출력 대상</div>' +
         '<label class="qtg' + (mode === 'sel' ? ' on' : '') + '"><input type="radio" name="qt" value="sel"' + (mode === 'sel' ? ' checked' : '') + (inRes.length ? '' : ' disabled') + '> <b>선택한 자산 ' + inRes.length.toLocaleString() + '개</b><div class="qn">체크한 항목만 출력합니다 (현재 검색 조건: ' + esc(cond) + ')</div></label>' +
         '<label class="qtg' + (mode === 'all' ? ' on' : '') + '"><input type="radio" name="qt" value="all"' + (mode === 'all' ? ' checked' : '') + '> <b>이 검색 결과 전체 ' + allNos.length.toLocaleString() + '건</b><div class="qn">체크하지 않아도 지금 화면의 검색·필터 결과를 모두 출력합니다 (여러 장)</div></label>' +
         (mode === 'sel' && outN > 0 ? '<div class="qwarn">이전 검색에서 체크해 둔 자산 <b>' + outN.toLocaleString() + '개</b>는 현재 검색 결과 밖에 있어 이번 출력에서 제외됩니다. <a href="#" id="q-clr">선택 해제</a></div>' : '') +
-        '<div class="ms">라벨 크기 <span class="note">— 크기를 고르면 한 장에 들어가는 개수가 달라집니다 · 용지 A4 세로 · 여백 10mm</span></div>' +
-        '<div class="qszs">' + sizeCard('small') + sizeCard('normal') + sizeCard('large') + '</div>' +
-        '<div class="qopt"><label><input type="checkbox" id="qo-t"' + (o.text ? ' checked' : '') + '> 관리번호 글자 표시</label><label><input type="checkbox" id="qo-b"' + (o.border ? ' checked' : '') + '> 점선 테두리(자르는 선)</label><label><input type="checkbox" id="qo-c"' + (o.crisp ? ' checked' : '') + '> 흑백 선명 모드</label></div>' +
+        '<div class="ms">라벨 크기 <span class="note">— 기본값(폼텍 라벨) 또는 사용자 정의 크기를 고릅니다 · 용지 A4 세로 · 여백 10mm · 최대 5개까지 추가 가능</span></div>' +
+        '<div class="qszs" style="display:flex;gap:10px;flex-wrap:wrap">' + szHtml + '</div>' +
+        '<div class="qopt"><label><input type="checkbox" checked disabled> 관리번호·모델명·S/N 3줄 표시 (항상 켜짐)</label><label><input type="checkbox" id="qo-b"' + (o.border ? ' checked' : '') + '> 점선 테두리(자르는 선)</label><label><input type="checkbox" id="qo-c"' + (o.crisp ? ' checked' : '') + '> 흑백 선명 모드</label></div>' +
         '<div class="qsum">총 <b>' + N.toLocaleString() + '개</b> ÷ ' + per + '개 = <b>' + pg.toLocaleString() + '쪽</b>' + (N > QR_CHUNK ? ' · 한 번에 많이 열면 느릴 수 있어 <b>' + QR_CHUNK + '개씩(' + Math.ceil(QR_CHUNK / per) + '쪽)</b> 나눠 열 수 있습니다' : '') + '</div>' +
         (N > QR_CHUNK ? '<div class="qchunk">나눠 열기 <select id="q-ci">' + Array.apply(null, Array(K)).map(function (_, i) { return '<option value="' + i + '"' + (i === ci ? ' selected' : '') + '>' + QR_CHUNK + '개씩 · ' + K + '번째 중 ' + (i + 1) + '번째</option>'; }).join('') + '</select></div>' : '') +
         '<div class="mf"><button type="button" class="btn" id="q-cancel">취소</button><button type="button" class="btn pri" id="q-go"' + (N ? '' : ' disabled') + '>미리보기 · 인쇄</button></div></div>';
       $$('input[name=qt]', d).forEach(function (r) { r.onchange = function () { mode = r.value; draw(); }; });
       $$('input[name=qs]', d).forEach(function (r) { r.onchange = function () { o.size = r.value; draw(); }; });
-      $('#qo-t', d).onchange = function () { o.text = this.checked; }; $('#qo-b', d).onchange = function () { o.border = this.checked; }; $('#qo-c', d).onchange = function () { o.crisp = this.checked; };
+      $('#qo-b', d).onchange = function () { o.border = this.checked; }; $('#qo-c', d).onchange = function () { o.crisp = this.checked; };
       var sc = $('#q-ci', d); if (sc) sc.onchange = function () { ci = +this.value; draw(); };
       var qc = $('#q-clr', d); if (qc) qc.onclick = function (e) { e.preventDefault(); F.sel = {}; close(); pageAssets(true); };
+      var am = $('#qsz-add', d); if (am) am.onclick = function () { showAdd = true; draw(); };
+      $$('.qrm', d).forEach(function (btn) {
+        btn.onclick = function (e) {
+          e.preventDefault(); e.stopPropagation();
+          var k = this.dataset.rm, idx = +k.replace('c', ''), list2 = qrCustomList(); list2.splice(idx, 1); qrCustomSave(list2);
+          if (o.size === k) o.size = 'default'; draw();
+        };
+      });
+      var qaOk = $('#qa-ok', d); if (qaOk) qaOk.onclick = function () {
+        var cw = parseFloat($('#qa-w', d).value), ch = parseFloat($('#qa-h', d).value), cn = parseInt($('#qa-n', d).value, 10);
+        if (!cw || !ch || !cn || cw <= 0 || ch <= 0 || cn <= 0) { toast('가로·세로·출력 장수를 모두 올바르게 입력하세요.'); return; }
+        var list2 = qrCustomList(); if (list2.length >= 4) { toast('사용자 정의는 최대 4개(기본값 포함 5개)까지 추가할 수 있습니다.'); return; }
+        var cols2 = Math.max(1, Math.floor(190 / cw)), rows2 = Math.max(1, Math.ceil(cn / cols2));
+        list2.push({ n: cw + '×' + ch + 'mm 라벨', w: cw, h: ch, qr: Math.max(8, Math.round(Math.min(cw, ch) * 0.62 * 10) / 10), cols: cols2, rows: rows2 });
+        qrCustomSave(list2); o.size = 'c' + (list2.length - 1); showAdd = false; draw();
+      };
+      var qaC = $('#qa-cancel', d); if (qaC) qaC.onclick = function () { showAdd = false; draw(); };
       $('#q-x', d).onclick = close; $('#q-cancel', d).onclick = close;
-      $('#q-go', d).onclick = function () { var nos = (mode === 'sel' ? inRes : allNos); if (nos.length > QR_CHUNK) nos = nos.slice(ci * QR_CHUNK, (ci + 1) * QR_CHUNK); QRO = { size: o.size, text: o.text, border: o.border, crisp: o.crisp }; printQr(nos, QRO); };
+      $('#q-go', d).onclick = function () { var nos = (mode === 'sel' ? inRes : allNos); if (nos.length > QR_CHUNK) nos = nos.slice(ci * QR_CHUNK, (ci + 1) * QR_CHUNK); QRO = { size: o.size, text: true, border: o.border, crisp: o.crisp }; printQr(nos, QRO); };
     }
     function close() { document.removeEventListener('keydown', onKey); d.remove(); }
     function onKey(e) { if (e.key === 'Escape') close(); }
@@ -934,7 +1043,7 @@
     function inp(id, label, val, type) { return '<div class="kv"><div class="k">' + label + '</div><div class="v"><input type="' + (type || 'text') + '" id="f_' + id + '" value="' + esc(val || '') + '"' + (vw ? ' disabled' : '') + ' style="width:100%"></div></div>'; }
     shell('assets', '<div class="row wrap"><a href="#/assets">‹ 자산</a><h1 class="mono">' + esc(no) + '</h1>' + badge(a.status || '—', a.status === '사용중' ? 'ok' : 'gray') + (a.user_mismatch ? badge('사용자 불일치', 'warn') : '') + '<div class="grow"></div><button class="btn" id="qr">QR코드 출력</button><button class="btn pri wonly" id="save">저장</button></div>' +
       '<div class="cards" style="margin-top:12px"><div class="card" style="flex:1.2"><h3>기본 정보 (대장)</h3><div class="row" style="align-items:flex-start"><div class="grow">' +
-      kv('자산분류', esc(a.category)) + kv('제조사', esc(a.manufacturer)) + kv('모델명', esc(a.model)) + kv('제조년월', esc(a.mfg_ym)) +
+      kv('자산분류', esc(a.category)) + kv('제조사', esc(a.manufacturer)) + kv('모델명', esc(a.model)) + kv('제조년월', esc(a.mfg_ym)) + kv('보증만료(제조년월+5년)', warrantyBadge(a.warr_end, a.warr_calc)) +
       inp('status', '자산상태', a.status) + inp('user_name', '사용자명', vw ? mkName(a.user_name) : a.user_name) + inp('user_id', '사용자 ID', vw ? mkSabun(a.user_id) : a.user_id) + inp('dept', '소속명', a.dept) + coSel('f_company', a.company) + inp('title', '직책', a.title) + inp('location', '위치', a.location) + inp('serial_no', '시리얼 번호', a.serial_no) + inp('purchase_date', '구매일', a.purchase_date, 'date') + inp('warranty_end', '보증 만료', a.warranty_end, 'date') +
       '</div><div style="text-align:center;font-size:10px;color:#8a8a8a">' + q.createSvgTag({ cellSize: 3, margin: 0 }) + '<div>QR = 관리번호</div></div></div><div class="kv"><div class="k">메모</div><div class="v"><textarea id="f_memo"' + (vw ? ' disabled' : '') + '>' + esc(a.memo || '') + '</textarea></div></div></div>' +
       '<div class="card" style="background:#f2f8fe"><h3>자동 수집 정보' + (d ? '' : ' <span class="badge b-gray">미수집</span>') + '</h3>' +
@@ -1067,7 +1176,7 @@
     return m ? m[1] + '-' + ('0' + m[2]).slice(-2) : s;
   }
   function normH(h) { return String(h == null ? '' : h).replace(/\s+/g, '').toLowerCase(); }
-  function parseSheet(buf, map, keyField) {
+  function parseSheet(buf, map, keyField, allowBlankKey) {   // v1.9.57: allowBlankKey=true면 키(관리번호)가 빈 행도 버리지 않고 rows에 포함(신규 등록용), blank 건수는 p.blank로 반환
     var wb = XLSX.read(buf, { type: 'array', cellDates: true }), ws = wb.Sheets[wb.SheetNames[0]];
     var grid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true, blankrows: false });
     if (!grid.length) return { rows: [], cols: [], skipped: 0 };
@@ -1083,8 +1192,8 @@
     }
     var best = { pick: {}, cols: [] }, bestAt = 0;
     for (var hi = 0; hi < Math.min(grid.length, 15); hi++) { var m = matchRow(grid[hi]); if (m.cols.length > best.cols.length) { best = m; bestAt = hi; } }
-    var pick = best.pick, cols = best.cols, rows = [], skipped = 0;
-    if (cols.indexOf(keyField) < 0) return { rows: [], cols: cols, skipped: 0 };
+    var pick = best.pick, cols = best.cols, rows = [], skipped = 0, blank = 0;
+    if (cols.indexOf(keyField) < 0) return { rows: [], cols: cols, skipped: 0, blank: 0 };
     grid.slice(bestAt + 1).forEach(function (r0) {
       var o = {};
       cols.forEach(function (f) {
@@ -1097,11 +1206,14 @@
         }
         o[f] = v;
       });
-      if (!o[keyField]) { skipped++; return; }
+      if (!o[keyField]) {
+        if (allowBlankKey) { blank++; rows.push(o); return; }
+        skipped++; return;
+      }
       if (keyField === 'emp_no') o.emp_no = o.emp_no.toUpperCase();
       rows.push(o);
     });
-    return { rows: rows, cols: cols, skipped: skipped };
+    return { rows: rows, cols: cols, skipped: skipped, blank: blank };
   }
 
   // ---------- 지원 요청 (원격 지원 접수) ----------
@@ -1549,73 +1661,6 @@
       } catch (e) { fail(e); b.disabled = false; b.textContent = '적용'; if (/company/.test(String(e && e.message))) toast('SQL(update_v1.9.6.sql)을 실행했는지 확인하세요.'); }
     };
   }
-  // ---------- v1.9.7: 시리얼 번호 채우기 (엑셀 다시 올리기) ----------
-  function serialHtml() {
-    var n = S.assets.filter(function (a) { return a.serial_no; }).length;
-    return '<div class="card" style="margin-top:12px" id="ser_card"><h2>시리얼 번호 채우기 <span class="note" style="font-weight:400">처음 등록한 자산현황 엑셀의 ‘시리얼 넘버’를 읽어 대장의 빈 시리얼 번호를 채움</span></h2>' +
-      '<div class="note" style="margin:4px 0 8px">현재 대장에 시리얼 번호가 있는 자산 <b>' + n.toLocaleString() + '</b> / ' + S.assets.length.toLocaleString() + '건 · 관리번호(자산코드)로 짝을 맞추고, 대장에서 비어 있는 칸만 채웁니다.</div>' +
-      '<div class="drop"><input type="file" id="f_serial" accept=".xlsx,.xls,.csv"><div class="note" style="margin-top:6px">필수: 관리번호(자산코드), 시리얼 넘버(시리얼 번호)</div></div><div id="pv_serial" style="margin-top:10px"></div></div>';
-  }
-  function bindSerial() {
-    var inp = $('#f_serial'); if (!inp) return;
-    inp.onchange = function (e) {
-      var f = e.target.files[0]; if (!f) return;
-      var rd = new FileReader();
-      rd.onload = function () {
-        var pv = $('#pv_serial');
-        try {
-          var p = parseSheet(rd.result, { asset_no: ASSET_MAP.asset_no, serial_no: ASSET_MAP.serial_no }, 'asset_no');
-          if (p.cols.indexOf('asset_no') < 0 || p.cols.indexOf('serial_no') < 0) { pv.innerHTML = '<div class="err">관리번호(자산코드)와 시리얼 넘버(시리얼 번호) 항목을 모두 찾지 못했습니다. 첫 줄이 항목 이름인지 확인하세요.</div>'; return; }
-          var by = {}; S.assets.forEach(function (a) { by[String(a.asset_no).toUpperCase()] = a; });
-          var cnt = {}; p.rows.forEach(function (r) { if (r.serial_no) cnt[r.serial_no.toUpperCase()] = (cnt[r.serial_no.toUpperCase()] || 0) + 1; });
-          var fill = [], diff = [], same = 0, nomatch = 0, noxl = 0;
-          p.rows.forEach(function (r) {
-            var a = by[String(r.asset_no).toUpperCase()];
-            if (!a) { nomatch++; return; }
-            if (!r.serial_no) { noxl++; return; }
-            if (!a.serial_no) fill.push({ a: a, v: r.serial_no });
-            else if (String(a.serial_no).trim().toUpperCase() === r.serial_no.toUpperCase()) same++;
-            else diff.push({ a: a, v: r.serial_no });
-          });
-          var dupKeys = Object.keys(cnt).filter(function (k) { return cnt[k] > 1; }), dupN = dupKeys.reduce(function (t, k) { return t + cnt[k]; }, 0);
-          function draw(over) {
-            var tg = fill.length + (over ? diff.length : 0);
-            var dl = diff.slice(0, 8).map(function (x) { return '<tr><td class="mono">' + esc(x.a.asset_no) + '</td><td class="mono">' + esc(x.a.serial_no) + '</td><td class="mono">' + esc(x.v) + '</td></tr>'; }).join('');
-            pv.innerHTML = '<div class="card" style="background:#fafbfc"><h3>미리보기 <span class="note" style="font-weight:400">· ' + esc(f.name) + '</span></h3>' +
-              '<div class="kpis"><div class="kpi ok"><div class="t">채울 항목 (대장이 빈 칸)</div><div class="n">' + fill.length.toLocaleString() + '</div></div><div class="kpi warn"><div class="t">다른 값이 이미 있음</div><div class="n">' + diff.length.toLocaleString() + '</div></div><div class="kpi"><div class="t">이미 같음</div><div class="n">' + same.toLocaleString() + '</div></div><div class="kpi"><div class="t">엑셀에 시리얼 없음·대장에 없는 관리번호</div><div class="n">' + (noxl + nomatch).toLocaleString() + '</div></div></div>' +
-              '<div style="font-size:12px;margin:6px 0">다른 값이 이미 있으면 <label><input type="radio" name="ser_mode" value="keep"' + (over ? '' : ' checked') + '> 현재 값 유지</label> <label><input type="radio" name="ser_mode" value="over"' + (over ? ' checked' : '') + '> 엑셀 값으로 덮어쓰기</label></div>' +
-              (diff.length ? '<div style="max-height:200px;overflow:auto"><table class="tbl"><thead><tr><th>관리번호</th><th>현재 대장 값</th><th>엑셀 값</th></tr></thead><tbody>' + dl + '</tbody></table></div>' + (diff.length > 8 ? '<div class="note">상위 8건만 표시 (전체 ' + diff.length + '건)</div>' : '') : '') +
-              (dupKeys.length ? '<div class="note" style="margin-top:6px">같은 시리얼이 여러 자산에 있는 경우 ' + dupKeys.length + '종(' + dupN + '건)이 있습니다. 그대로 입력합니다. 예: ' + esc(dupKeys.slice(0, 3).join(', ')) + '</div>' : '') +
-              '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="ser_cancel">취소</button><button class="btn pri" id="ser_go"' + (tg ? '' : ' disabled') + '>시리얼 채우기 (' + tg.toLocaleString() + '건)</button></div></div>';
-            $$('input[name=ser_mode]').forEach(function (r) { r.onchange = function () { draw(r.value === 'over'); }; });
-            $('#ser_cancel').onclick = function () { pv.innerHTML = ''; inp.value = ''; };
-            $('#ser_go').onclick = async function () {
-              var btn = this; btn.disabled = true;
-              var list = fill.concat(over ? diff : []);
-              try {
-                needWrite();
-                var aoa = [['관리번호', '변경 전', '변경 후']]; list.forEach(function (x) { aoa.push([x.a.asset_no, x.a.serial_no || '', x.v]); });
-                try { var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Sheet1'); XLSX.writeFile(wb, '시리얼_변경내역_' + new Date().toISOString().slice(0, 10) + '.xlsx'); } catch (x1) { }
-                auditPost({ action: 'import', target: '자산 대장 · 시리얼 번호', summary: '시리얼 번호 일괄 채움 · ' + list.length.toLocaleString() + '건', detail: { via: '데이터 관리 · 시리얼 번호 채우기', note: esc(f.name), changes: [{ k: '시리얼 번호', from: '공란 ' + fill.length + '건' + (over ? ' · 다른 값 ' + diff.length + '건' : ''), to: '엑셀 값 ' + list.length + '건' }] } });
-                var now = new Date().toISOString();
-                for (var i = 0; i < list.length; i += 500) {
-                  btn.textContent = '채우는 중… ' + Math.min(i + 500, list.length).toLocaleString() + ' / ' + list.length.toLocaleString();
-                  var chunk = list.slice(i, i + 500).map(function (x) { return { asset_no: x.a.asset_no, serial_no: x.v, updated_at: now }; });
-                  if (!DEMO) { AC = { skip: 1, table: 'assets', t: Date.now() }; var r = await sb.from('assets').upsert(chunk, { onConflict: 'asset_no' }); if (r.error) throw r.error; }
-                }
-                list.forEach(function (x) { x.a.serial_no = x.v; });
-                if (!DEMO) await loadAll();
-                toast('시리얼 번호 ' + list.length.toLocaleString() + '건을 채웠습니다.'); pageData();
-                $('#pv_wide').innerHTML = '<div class="badge b-ok">완료: 시리얼 번호 ' + list.length.toLocaleString() + '건 (변경 내역 엑셀을 내려받았습니다)</div>';
-              } catch (er) { fail(er); btn.disabled = false; }
-            };
-          }
-          draw(false);
-        } catch (er) { fail(er); }
-      };
-      rd.readAsArrayBuffer(f);
-    };
-  }
   function pageData() {
     var cats = groupCount(S.assets, function (a) { return a.category; }).map(function (x) { return x[0]; });
     var stats = groupCount(S.assets, function (a) { return a.status; }).map(function (x) { return x[0]; });
@@ -1626,7 +1671,7 @@
     shell('data', '<h1>데이터 관리</h1><div class="note" style="margin:4px 0 12px">자산 대장·인사 대장을 엑셀로 올리고 내려받습니다. 내려받은 파일은 올리는 파일과 같은 항목이라 그대로 다시 올릴 수 있습니다.</div>' +
       (!S.dates ? '<div class="note" style="color:#c42b1c;margin-bottom:8px">입사일·퇴사일 열이 아직 없습니다. 신규 입사자·퇴사자 조회를 쓰려면 SQL Editor에서 db/update_v1.8.sql 을 한 번 실행하세요.</div>' : '') +
       '<div class="dcards"><div class="card dcol"><h2>자산 대장</h2>' +
-      sec('업로드', '관리번호(자산코드) 기준으로 추가·덮어쓰기') + drop('f_assets', '필수: 관리번호(자산코드) · 읽는 항목: 자산분류, 제조사, 모델명, 제조년월, 자산상태, 사용자, 소속, 직책, 위치, 구매일, 보증만료, 메모<br>itmgr의 [전체 다운로드] 파일을 그대로 올릴 수 있습니다.') +
+      sec('업로드', '관리번호(자산코드) 기준으로 추가·덮어쓰기') + drop('f_assets', '관리번호(자산코드)가 있으면 그 번호로 덮어쓰고, 비어 있으면 회사를 골라 신규 등록(자동 채번)합니다 · 읽는 항목: 자산분류, 제조사, 모델명, 제조년월, 자산상태, 사용자, 소속, 직책, 위치, 구매일, 보증만료, 시리얼 번호, 메모<br>itmgr의 [전체 다운로드] 파일을 그대로 올릴 수 있습니다.') +
       '<div class="dsep"></div>' + sec('다운로드', '현재 시스템에 등록된 자산') +
       '<div class="row wrap"><select id="dl_cat">' + opts('자산분류: 전체', cats) + '</select><select id="dl_st">' + opts('자산상태: 전체', stats) + '</select><span class="note" id="dl_cnt"></span><span class="grow"></span><button class="btn pri" id="dl_assets">엑셀 내려받기</button></div>' +
       '<div class="note" style="margin-top:8px">내려받은 파일은 위 업로드에 그대로 다시 올릴 수 있습니다. <button class="btn sm" id="tpl_assets">빈 양식 내려받기</button></div></div>' +
@@ -1635,9 +1680,9 @@
       '<div class="dsep"></div>' + sec('다운로드', '현재 시스템에 등록된 인사 명단') +
       '<div class="row wrap"><label style="font-size:12px"><input type="radio" name="dl_hr" value="act" checked> 재직자만 (' + act.toLocaleString() + '명)</label><label style="font-size:12px"><input type="radio" name="dl_hr" value="all"> 퇴사 포함 (' + S.employees.length.toLocaleString() + '명)</label><span class="grow"></span><button class="btn pri" id="dl_hr">엑셀 내려받기</button></div>' +
       '<div class="note" style="margin-top:8px">퇴사 포함 파일을 다시 올려도 "재직상태"가 퇴사인 사람은 재직으로 되돌아가지 않습니다. <button class="btn sm" id="tpl_hr">빈 양식 내려받기</button></div></div></div>' +
-      coAssignHtml() + serialHtml() +
+      coAssignHtml() +
       '<div id="pv_wide" style="margin-top:12px"></div>');
-    bindCoAssign(); bindSerial();
+    bindCoAssign();
     function filt() { return S.assets.filter(function (a) { return (!$('#dl_cat').value || a.category === $('#dl_cat').value) && (!$('#dl_st').value || a.status === $('#dl_st').value); }); }
     function cnt() { $('#dl_cnt').innerHTML = '해당 <b style="color:#1a1a1a">' + filt().length.toLocaleString() + '</b>건'; }
     $('#dl_cat').onchange = cnt; $('#dl_st').onchange = cnt; cnt();
@@ -1651,23 +1696,39 @@
     $('#tpl_assets').onclick = function () { tpl(['관리번호', '자산분류', '제조사', '모델명', '제조년월', '자산상태', '사용자명', '사용자 ID', '소속명', '회사', '직책', '위치', '구매일', '보증만료', '비고'], '자산대장_양식'); };
     $('#tpl_hr').onclick = function () { tpl(['인사ID', '이름', '본부/팀', '조직명', '임직원호칭', '영업직책', '업무', '회사번호(내선번호)', '주소', '입사일'], '인사대장_양식'); };
 
-    // ---- 자산 대장 업로드
+    // ---- 자산 대장 업로드 — v1.9.57: 관리번호(자산코드)가 빈 행은 더 이상 제외하지 않고, 회사를 고르면 신규 등록(자동 채번)으로 처리
     $('#f_assets').onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
       var rd = new FileReader();
       rd.onload = function () {
         try {
-          var p = parseSheet(rd.result, ASSET_MAP, 'asset_no'), pv = $('#pv_wide');
+          var p = parseSheet(rd.result, ASSET_MAP, 'asset_no', true), pv = $('#pv_wide');
           if (p.cols.indexOf('asset_no') < 0) { pv.innerHTML = '<div class="err">필수 항목(관리번호 또는 자산코드)을 찾지 못했습니다. 첫 줄이 항목 이름인지 확인하세요.</div>'; return; }
           var head = p.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('');
-          var body = p.rows.slice(0, 5).map(function (r) { return '<tr>' + p.cols.map(function (c) { return '<td>' + esc(r[c]) + '</td>'; }).join('') + '</tr>'; }).join('');
-          pv.innerHTML = '<div class="card"><h3>자산 대장 미리보기 <span class="note" style="font-weight:400">· ' + esc(f.name) + '</span></h3><div style="margin-bottom:6px"><b>' + p.rows.length.toLocaleString() + '건</b> 인식' + (p.skipped ? ' · 관리번호가 없어 제외 ' + p.skipped + '건' : '') + ' · 같은 관리번호는 덮어쓰고, 파일에 없는 항목은 그대로 둡니다.</div><div style="overflow:auto"><table class="tbl"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div><div class="note">처음 5건만 보여 줍니다.</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="a_cancel">취소</button><button class="btn pri" id="a_go">가져오기 실행 (' + p.rows.length.toLocaleString() + '건)</button></div></div>';
-          $('#a_cancel').onclick = function () { pv.innerHTML = ''; $('#f_assets').value = ''; };
-          $('#a_go').onclick = async function () {
-            var btn = this; btn.disabled = true; btn.textContent = '가져오는 중…';
-            try { await dbUpsert('assets', p.rows, 'asset_no'); await loadAll(); toast(p.rows.length.toLocaleString() + '건을 가져왔습니다.'); pageData(); $('#pv_wide').innerHTML = '<div class="badge b-ok">완료: 자산 ' + p.rows.length.toLocaleString() + '건</div>'; }
-            catch (er) { fail(er); btn.disabled = false; btn.textContent = '다시 시도'; }
-          };
+          var newCnt = p.blank || 0, updCnt = p.rows.length - newCnt;
+          function draw() {
+            var co = $('#a_co'); co = co ? co.value : CO[0];
+            var body = p.rows.slice(0, 5).map(function (r) { return '<tr>' + p.cols.map(function (c) { return '<td>' + (c === 'asset_no' && !r[c] ? '<span class="note">(자동 채번)</span>' : esc(r[c])) + '</td>'; }).join('') + '</tr>'; }).join('');
+            var msg = newCnt ? '<b style="color:#1e8e3e">' + newCnt.toLocaleString() + '건</b> 신규 등록 예정(자동 채번) · 갱신 ' + updCnt.toLocaleString() + '건 · 회사: ' + esc(co) : '<b>' + p.rows.length.toLocaleString() + '건</b> 인식 · 같은 관리번호는 덮어쓰고, 파일에 없는 항목은 그대로 둡니다.';
+            pv.innerHTML = '<div class="card"><h3>자산 대장 미리보기 <span class="note" style="font-weight:400">· ' + esc(f.name) + '</span></h3>' +
+              (newCnt ? '<div class="row wrap" style="margin-bottom:8px"><div style="font-size:12px;color:#5c6372">관리번호 없는 행에 적용할 회사</div><select id="a_co">' + CO.map(function (c) { return '<option' + (c === co ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div>' : '') +
+              '<div style="margin-bottom:6px">' + msg + '</div><div style="overflow:auto"><table class="tbl"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div><div class="note">처음 5건만 보여 줍니다.</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="a_cancel">취소</button><button class="btn pri" id="a_go">가져오기 실행 (' + p.rows.length.toLocaleString() + '건)</button></div></div>';
+            $('#a_cancel').onclick = function () { pv.innerHTML = ''; $('#f_assets').value = ''; };
+            var coSelEl = $('#a_co'); if (coSelEl) coSelEl.onchange = draw;
+            $('#a_go').onclick = async function () {
+              var btn = this; btn.disabled = true; btn.textContent = '가져오는 중…';
+              try {
+                var rows = p.rows.map(function (r) { return Object.assign({}, r); });
+                var needNo = rows.filter(function (r) { return !r.asset_no; });
+                if (needNo.length) nextAssetNoBatch(needNo, co);
+                rows.forEach(function (r) { r.asset_no = String(r.asset_no).toUpperCase(); if (!r.status) r.status = '사용중'; });
+                await dbUpsert('assets', rows, 'asset_no'); await loadAll();
+                toast(rows.length.toLocaleString() + '건을 가져왔습니다.' + (newCnt ? ' (신규 ' + newCnt.toLocaleString() + '건 포함)' : '')); pageData();
+                $('#pv_wide').innerHTML = '<div class="badge b-ok">완료: 자산 ' + rows.length.toLocaleString() + '건</div>';
+              } catch (er) { fail(er); btn.disabled = false; btn.textContent = '다시 시도'; }
+            };
+          }
+          draw();
         } catch (er) { fail(er); }
       };
       rd.readAsArrayBuffer(f);
@@ -3377,6 +3438,22 @@
     S.assets.forEach(function (a) { var m = /^([A-Z]+)-([A-Z]+)-(\d{4})-(\d+)$/.exec(a.asset_no || ''); if (m && m[1] === prefix && m[2] === code) mx = Math.max(mx, parseInt(m[4], 10)); });
     return prefix + '-' + code + '-' + yr + '-' + ('00' + (mx + 1)).slice(-3);
   }
+  function nextAssetNoBatch(rowsNeedingNo, defaultCompany) {   // v1.9.57: 일괄 등록 시 같은 분류의 행이 여러 개여도 번호가 겹치지 않게 한 번에 채번
+    var counters = {};
+    rowsNeedingNo.forEach(function (r) {
+      var company = r.company || defaultCompany, code = catCode(r.category) || 'ETC', prefix = COMPANY_PREFIX[company] || 'A';
+      var yr = /^\d{4}/.test(r.mfg_ym || '') ? r.mfg_ym.slice(0, 4) : String(new Date().getFullYear());
+      var key = prefix + '-' + code + '-' + yr;
+      if (counters[key] == null) {
+        var mx = 0; S.assets.forEach(function (a) { var m = /^([A-Z]+)-([A-Z]+)-(\d{4})-(\d+)$/.exec(a.asset_no || ''); if (m && (m[1] + '-' + m[2] + '-' + m[3]) === key) mx = Math.max(mx, parseInt(m[4], 10)); });
+        counters[key] = mx;
+      }
+      counters[key]++;
+      r.asset_no = key + '-' + ('00' + counters[key]).slice(-3);
+      r.company = company;
+    });
+    return rowsNeedingNo;
+  }
   function pageAssetNew() {
     if (isViewer()) { shell('assets', '<h1>자산 직접 등록</h1><div class="note" style="margin-top:8px">조회 전용 계정은 자산을 등록할 수 없습니다.</div>'); return; }
     var cats = groupCount(S.assets, function (a) { return a.category; }).map(function (x) { return x[0]; }).filter(Boolean);
@@ -4940,7 +5017,7 @@
   function xSheetGuide(wb) {
     var ws = wb.addWorksheet('사용안내', { views: [{ showGridLines: false }] });
     ws.getColumn(1).width = 3; ws.getColumn(2).width = 26; ws.getColumn(3).width = 96;
-    xTitle(ws, 'B2', 'IP 관리 시스템 v1.9.56', 20);
+    xTitle(ws, 'B2', 'IP 관리 시스템 v1.9.57', 20);
     xSub(ws, 'B3', '전국 사업본부·사업단 IP 통합 관리 · ' + ymd(new Date()) + ' 기준 데이터 (엑셀 내보내기 스냅샷)');
     var guide = [
       ['핵심 규칙', '입력은 관리자 웹의 [IP 관리] 메뉴에서만 합니다. 이 엑셀 파일은 내보낸 시점의 스냅샷이며, 여기서 고쳐도 시스템에는 반영되지 않습니다.'],
@@ -4952,7 +5029,7 @@
       ['자리배치도(이 파일 안에서만)', '자리_익성3·4·5층 시트는 내보낸 시점의 "자리" 값을 기준으로 자동 생성됩니다. 웹 화면에는 자리배치도가 없습니다.'],
       ['색 의미', '초록=정상 · 빨강=중복 · 노랑=확인 필요 · 주황=회수 예정 · 파랑=예약 · 회색=회의실/장비 · 연회색=공석/미기재'],
       ['조회 전용 계정', '뷰어(조회 전용) 권한은 IP의 3·4번째 자리가 가려진 상태로 내보내기됩니다.'],
-      ['버전 이력', 'v1.9.15 IP 관리 1차(요약/IP 대장/대역 현황, 점검 자동계산) · v1.9.16 2차(RPA PC 탭, 엑셀 내보내기 10개 시트 — 수식/드롭다운/조건서식/시트보호 없이 값만 제공) · v1.9.17 3차(요약 도넛 16개 확장, 대시보드 3칸, IP 대장 본부/부문 열, 대역 현황 접기/펼치기) · v1.9.18 일반 관리자 OTP 필수화, 요약 도넛 4열·대역 현황 3열, 로고 링크·본부/팀 표시 · v1.9.19 IP 대장 열을 팀/파트로 변경, 로그인 OTP 화면 정리 · v1.9.20 자산 관리·IP 대장·인사 정보·이력 관리·관리자 표 헤더 고정 · v1.9.21 IP 관리 용어를 인사 정보 기준(조직명·본부/부서)으로 통일 · v1.9.22 인사 정보 목록 열 순서 변경(본부/팀·조직명을 앞으로) · v1.9.23 IP 관리 소속 목록에서 속초사업단 숨김(데이터는 유지) · v1.9.24 IP 대장 검색 대상에 본부/부서·조직명 추가(버그 수정) · v1.9.25 IP 대장 필터에 조직명 검색형 콤보박스 추가 · v1.9.26 IP 대장 기본 정렬(소속→조직명) 적용, 조직명 콤보박스에 x 지우기 버튼·재포커스시 전체 목록 추가, 인사 정보·자산 관리에도 기본 정렬 적용 · v1.9.27 자산 관리에 소속 검색형 콤보박스 추가 · v1.9.28 자산 관리 열 순서 변경(회사·소속명·사용자명·직책을 앞으로), IP 관리 대역 현황에 "다음 추천 IP" 버튼 추가(클릭마다 다음 빈 IP로 순환) · v1.9.29 자산 관리 상단 "전체 삭제…" 버튼 제거(전체 선택 ▾ 안으로만), 대시보드 막대그래프 라벨을 막대 위로 올려 긴 조직명도 안 잘리게 개선 · v1.9.30 인사 정보(재적 인원·전체 인원) 목록을 "상위 300명 스크롤" 방식에서 자산 관리와 동일한 페이지네이션(20명씩, 이전/다음)으로 변경 · v1.9.31 인사 정보 검색줄·정렬줄 한 줄로 합치고 표 높이 전용 계산(한 화면에 모두 보이게), 상단 통합 검색을 자산·IP·인사 동시 검색 드롭다운으로 전면 개편 · v1.9.32 모바일 반응형 기준폭 조정 — 600px 이하만 좁은 화면 전용 레이아웃(가로탭·통합검색 숨김) 적용, 600~1100px(태블릿·폴드 펼침 등 중간 폭)는 사이드바·통합검색·그래프 그리드 등 PC와 동일한 레이아웃 사용 · v1.9.33 VPN 대역 핑 모니터링 추가 — IP 관리 요약 화면에 대역별 핑 상태 순환 카드(5개씩, 전환 주기 설정 가능), 대역 현황 화면에서 대역별 VPN 핑 대상 IP 지정, 장애 발생 시 텔레그램 단계별 알림(1차 즉시·2차 10분·3차 30분·이후 60분마다, 복구 시 1회) · v1.9.34 통합검색 결과(자산·IP·인사정보 개별 항목) 클릭 동작 변경 — 수정 화면으로 바로 이동하던 것을 해당 화면의 목록(검색어 자동 입력)으로 이동하도록 수정 · v1.9.35 IP 관리 대역 현황에 "전체 대역 자동 등록" 버튼 추가(미설정 숫자 대역에 192.168.&lt;대역&gt;.1을 일괄 등록, 기존 설정·특수 대역은 유지), 보안 설정에 "접속 범위"(내부 접속 전용 모드) 추가 — 등록한 공인 IP/대역에서만 로그인 허용, 자신의 접속 IP가 빠진 채 저장하면 한 번 더 확인 · v1.9.36 IP 관리 대역 현황에 "전체 소속 일괄 등록" 버튼 추가(19개 소속 전체를 순회하며 미설정 숫자 대역에 .1 IP 일괄 등록), VPN 대역 핑 모니터링 카드에 이전(◀)·일시정지/재생(■/▶)·다음(▶) 버튼 추가, 같은 카드의 대역 정렬을 소속 우선에서 대역 번호 오름차순으로 변경 · v1.9.37 대시보드 하단 "PC 수집 현황" 카드를 "소속별 등록 IP"·"VPN 대역 모니터링"(요약 탭과 동일한 순환 카드)로 교체, "VPN 대역 핑 모니터링" 카드명을 "VPN 대역 모니터링"으로 간소화, 전환 주기 입력이 줄바꿈되던 문제 수정 및 이전·일시정지/재생·다음 아이콘을 정사각 중앙정렬 SVG로 교체 · v1.9.38 VPN 대역 모니터링 카드의 페이지 점(dot) 표시 제거, 표를 고정 폭(소속이 길어도 카드 틀이 흔들리지 않도록)으로 변경, 이전·일시정지/재생·다음 아이콘을 좌우 대칭으로 다시 그려 중앙정렬 개선 · v1.9.39 "VPN 대역 모니터링"을 "VPN 모니터링"으로 명칭 축약, 카드 열 너비 재배분 및 "핑 대상 IP"→"대상 IP"로 한 줄 표시, 정상/장애(응답없음) 집계 알약 추가(장애 알약을 누르면 장애만 모아보기), 이전·일시정지/재생·다음 아이콘을 더 뚜렷하게 구별되도록 교체, 원격 지원 "원격 접속 열기"를 "원격 지원 실행"으로 변경하고 제목 옆에 상시 실행 버튼 추가, 원격 지원 목록에 체크박스·선택 삭제·전체 삭제 추가, 월별 자산 현황에 회사·부서 드롭다운 추가(선택 기준으로 수량·그래프·표 재계산), 기간별 자산 변동 필터 순서를 회사→부서→분류로 재배치하고 회사 드롭다운 신규 추가 · v1.9.40 "장애 처리" 기능 신설(db/update_v1.9.40.sql 실행 필요) — 접수 등록 화면, 접수대기/진행중/완료/반려 탭과 상태 변경 모달(담당자 지정·처리 내용), 체크박스 선택/전체 삭제, 대시보드에 KPI·알약 카드 추가, 보고서에 "장애 처리 현황"(기간·회사·부서·분류·상태 필터) 신설, 사이드바에 신규 메뉴 배치(현황 점검 아래·원격 지원 위) 및 실사·인사 정보 순서 교체, VPN 모니터링 카드를 제목·알약·이전/재생/다음·전환주기·적용 버튼까지 한 줄로 정리("갱신 n분 적용"), 대역 현황에 VPN 핑 대상 해제 버튼과 체크박스 선택 해제·전체 소속 일괄 해제 추가, 사이드바 디자인을 체크박스형 아이콘에서 메뉴별 라인아이콘 + 둥근 액티브 하이라이트로 개선 · v1.9.41 대시보드에서 "최근 활동" 카드 삭제, 카드 레이아웃을 1번째 줄 부서별 자산 수·소속별 등록 IP·보증 만료·교체 알림(표 형태 그대로) 3칸, 2번째 줄 VPN 모니터링·장애 처리 현황 2칸으로 재배치 · v1.9.42 대시보드 "회사별 자산" 카드 하단의 "회사를 누르면 바뀝니다 · 상세 보기" 문구를 제목 오른쪽으로 이동, 옆의 자산 유형·자산 상태 카드가 "회사별 자산" 카드 높이에 맞춰 늘어나며 생기던 빈 여백을 제거(세 카드 모두 내용물 높이만큼만 차지) · v1.9.43 대시보드 "회사별 자산"·"자산 유형"·"자산 상태" 3개 카드의 세로 높이를 완전히 동일하게 정렬(내용은 각 카드 안에서 세로 중앙 정렬), 카드 줄 순서를 VPN 모니터링·장애 처리 현황(위) → 부서별 자산 수·소속별 등록 IP·보증 만료 교체 알림(아래)으로 변경 · v1.9.44 IP 추가·수정 창의 "조직명"을 검색형 콤보박스로 변경(IP 대장 필터와 동일 방식), 자산 직접 등록의 "제조사"를 자산분류처럼 고르거나 직접 입력하는 방식으로 변경, "회사"를 필수 선택(빨간 *, "선택 안 함" 제거)으로 변경, 관리자 메뉴 아래 "기준정보 관리" 신설(자산분류·제조사 추가·이름변경·삭제, db/update_v1.9.44.sql 실행 필요), IP 관리에 "VPN 장비 현황" 탭 신설(대역 현황과 RPA PC 사이 — 제조사·장비명·펌웨어·공인IP·S/N·EOL 등 관리, 노션 내보내기 274건 최초 적재, 자동 동기화는 미연결) · v1.9.45 VPN 장비 현황 표 열 순서/구성 수정 — 맨 앞에 "번호"(행 순번) 열 추가, "IP 대역"을 끝자리 숫자가 아닌 "192.168.N" 전체 형태로 표시, "장비종류·EOL날짜·출처" 열 제거, "S/N"과 "비고" 순서 교체(S/N을 비고보다 앞으로) · v1.9.46 VPN 장비 현황 검색창 입력 시 포커스가 끊기던 버그 수정(목록 부분만 갱신), VPN 대역 데이터 오류 수정(172.x 대역 8건이 192.168.N으로 잘못 저장·표시되던 문제 — 원본대로 복구 + 대역을 전체 문자열로 저장), VPN 장비 수정 화면 필드 재배치(대역·본사/제조사명·장비명/공인IP·S/N/펌웨어Ver·EOL날짜 각 1:1, 장비종류 제거) 및 대역을 "192.168.5"처럼 전체 입력하도록 변경, 사이드바 메뉴 글씨 시인성 개선(비활성 메뉴 밝게, 선택 메뉴 그라데이션+좌측 강조바), "내 계정"에 비밀번호 변경 추가 및 초기화된 비밀번호로 로그인 시 변경 전까지 다른 화면 사용 차단, 기준정보 관리에 "모델명" 탭 신설(제조사별로 구분 관리, 탭 순서 제조사→자산분류→모델명)과 자산 직접 등록의 모델명을 제조사에 맞는 드롭다운 선택으로 변경(미등록 모델은 기준정보 관리로 안내), 보안 설정 "해외 접속 차단"을 서버 환경변수 대신 화면 토글 스위치로 변경(db/update_v1.9.46.sql 실행 필요) · v1.9.47 메인 관리자도 "보안 설정" 화면에서 본인 비밀번호 변경 가능하도록 카드 추가(지금까지는 일반 관리자만 가능), 조회 전용 계정에 "내 계정" 메뉴를 신설하되 비밀번호 입력칸 없이 "메인/일반 관리자에게 재설정 요청" 안내만 표시 · v1.9.48 VPN 장비 현황 "지금 동기화" 버튼을 노션 자동 동기화와 실제로 연결(db/update_v1.9.48.sql, notion-vpn-sync 함수 배포 및 Secrets에 NOTION_API_KEY 등록 필요) — 노션 → 이 시스템 단방향, 노션 행 고유 ID로 매칭(오인식 방지), 직접 수정한 항목은 덮어쓰지 않음, 노션에서 지워진 행은 자동 삭제 대신 건수만 표시, 목록 상단에 "마지막 동기화" 시각 표시 · v1.9.49 IP 관리(VPN 장비 현황·IP 대장) 목록에서 "(미배정)" 행을 연한 분홍 배경 + 빨간 글씨로 강조 표시, "장애 접수 등록" 화면 전면 재배치(db/update_v1.9.49.sql 실행 필요) — "사용자 ID"를 입력하면 인사 정보를 자동 조회해 사용자명·소속명·직책을 자동 입력(일치하면 읽기 전용, 불일치하면 소속명(검색형 콤보박스)·직책(드롭다운)·사용자명을 직접 입력), "회사" 드롭다운 추가(자동 입력 대상 아님 — 같은 사번이 회사를 겸하는 경우가 있어 항상 직접 선택), "요청자/연락처"를 "연락처"로 분리해 전화번호만 입력, "담당자"를 자유 입력에서 인사 정보상 전산지원파트 재직자를 고르는 필수 드롭다운으로 변경(미지정 옵션 삭제) · v1.9.50 "상태 변경" 모달에 접수 정보(접수번호·접수일시·사용자 ID·사용자명·소속명·회사·직책·연락처·희망일·분류·상세내용)를 항목별로 표시, "처리 내용" 입력칸을 3줄→6줄로 확대, 장애 접수 목록에서 행을 더블클릭하면 접수부터 지금까지의 상태 변경 이력을 시간순 타임라인으로 보여주는 "처리 이력" 창 추가(새 테이블 없이 기존 이력 관리 로그 재활용) · v1.9.51 "장애 처리" 상태 변경·담당자 지정·처리 내용이 이력 관리(감사 로그)에 전혀 기록되지 않던 버그 수정(v1.9.40부터 있던 문제 — fault_tickets 테이블이 자동 기록 대상 목록에 빠져 있었음) — 접수 등록 이력은 그대로 남아있었고, 이번 수정 이후의 상태 변경·담당자 지정·처리 내용 입력부터 "처리 이력"에 정상적으로 쌓입니다(수정 전에 있었던 상태 변경 기록은 복구되지 않습니다) · v1.9.52 "장애 처리 — 처리 이력"을 일반 관리자도 볼 수 있도록 권한 추가(db/update_v1.9.52.sql 실행 필요) — 지금까지 이력 관리(감사 로그)는 메인 관리자만 열람 가능해 일반 관리자는 "처리 이력"이 항상 빈 화면으로 보였는데, "장애 ..."로 시작하는 이력만 일반 관리자도 추가로 볼 수 있게 DB 권한을 좁게 허용(다른 이력·"이력 관리" 메뉴는 기존처럼 메인 관리자 전용 유지) · v1.9.53 "IP 추가/수정" 창 필드 재배치(목업 Frame 77) — 소속(건물명)·층을 한 줄 2칸으로, 대역·IP 입력·"빈 IP 추천" 버튼을 한 줄 3칸으로 묶음(동작은 동일, 위치만 이동) · v1.9.54 자산 직접 등록 화면 개선(목업 Frame 78) — "제조사"를 조직명과 같은 검색형 콤보박스로 변경(선택 후에도 입력칸 클릭·▾ 화살표로 전체 목록 다시 열림, 지금까지는 백스페이스로 지워야만 다시 열렸음), "모델명" 드롭다운에 기준정보 관리 등록 모델뿐 아니라 그 제조사로 이미 등록된 자산들의 실제 모델명도 "(기존 자산)" 표시로 함께 표시(버그 수정), "위치"를 자유 텍스트에서 기존 자산 위치 전체를 검색하는 콤보박스로 변경(목록에 없으면 그대로 입력해 새 위치 등록), 등록 화면 가로 폭을 전체 폭에서 약 2/3(최대 980px)로 축소 · v1.9.55 자산 직접 등록 2차 보완(목업 Frame 79) — 모델명 드롭다운에서 모델명이 선택한 제조사명과 똑같은 더미 값(예: 제조사·모델명 모두 "TETRA")은 제외, "회사"를 폼 맨 위로 이동하고 회사에 따라 관리번호 접두문자를 자동 결정(A+에셋="A-", 파인랩="F-", 원수사="W-") — 채번(다음 순번) 계산도 같은 접두문자 안에서만 세도록 변경, "위치" 콤보박스의 데이터 소스를 기존 위치값(일부 주소 혼입)에서 소속명과 같은 조직명 목록으로 교체 · v1.9.56 VPN 장비 현황 중복 수정 — 이미 등록된 대역과 겹치는 신규 행은 노션 동기화가 자동으로 추가하지 않고 "건너뜀"으로 집계해 관리자가 직접 확인하게 함, "VPN 장비 추가/수정" 창에서 이미 등록된 대역을 입력하면 저장 전에 미리 안내(중복 의심); 중복의 진짜 원인도 함께 수정 — v1.9.46에서 대역을 "192.168.N" 전체 문자열로 저장하도록 통일했는데, 노션 동기화 함수의 normalizeBand()가 192.168.x만 끝자리 숫자로 다시 줄여 저장하는 옛날 방식이어서 기존 행과 매칭되지 못하고 동기화 때마다 같은 대역 행이 하나씩 더 생기던 버그였음(더 이상 줄이지 않고 전체 문자열 그대로 저장·매칭하도록 수정), 이미 쌓인 중복(겉보기엔 똑같아 보이지만 대역 저장 형식이 달라 단순 비교로는 못 잡던 행 포함) 정리용 SQL 제공(db/cleanup_vpn_dup_v1.9.56.sql), "지금 동기화" 옆에 "엑셀 가져오기"·"엑셀 내보내기" 버튼 추가(목업 Frame 80) — 노션 자동 동기화와는 별개로 엑셀 파일로 직접 등록·내보내기 가능, 가져오기는 저장 전 미리보기에서 이미 등록된 대역과 겹치는 행을 노란 배경 + 기본 체크 해제로 표시해 중복 유입 방지(원하면 체크해서 포함 가능)'],
+      ['버전 이력', 'v1.9.15 IP 관리 1차(요약/IP 대장/대역 현황, 점검 자동계산) · v1.9.16 2차(RPA PC 탭, 엑셀 내보내기 10개 시트 — 수식/드롭다운/조건서식/시트보호 없이 값만 제공) · v1.9.17 3차(요약 도넛 16개 확장, 대시보드 3칸, IP 대장 본부/부문 열, 대역 현황 접기/펼치기) · v1.9.18 일반 관리자 OTP 필수화, 요약 도넛 4열·대역 현황 3열, 로고 링크·본부/팀 표시 · v1.9.19 IP 대장 열을 팀/파트로 변경, 로그인 OTP 화면 정리 · v1.9.20 자산 관리·IP 대장·인사 정보·이력 관리·관리자 표 헤더 고정 · v1.9.21 IP 관리 용어를 인사 정보 기준(조직명·본부/부서)으로 통일 · v1.9.22 인사 정보 목록 열 순서 변경(본부/팀·조직명을 앞으로) · v1.9.23 IP 관리 소속 목록에서 속초사업단 숨김(데이터는 유지) · v1.9.24 IP 대장 검색 대상에 본부/부서·조직명 추가(버그 수정) · v1.9.25 IP 대장 필터에 조직명 검색형 콤보박스 추가 · v1.9.26 IP 대장 기본 정렬(소속→조직명) 적용, 조직명 콤보박스에 x 지우기 버튼·재포커스시 전체 목록 추가, 인사 정보·자산 관리에도 기본 정렬 적용 · v1.9.27 자산 관리에 소속 검색형 콤보박스 추가 · v1.9.28 자산 관리 열 순서 변경(회사·소속명·사용자명·직책을 앞으로), IP 관리 대역 현황에 "다음 추천 IP" 버튼 추가(클릭마다 다음 빈 IP로 순환) · v1.9.29 자산 관리 상단 "전체 삭제…" 버튼 제거(전체 선택 ▾ 안으로만), 대시보드 막대그래프 라벨을 막대 위로 올려 긴 조직명도 안 잘리게 개선 · v1.9.30 인사 정보(재적 인원·전체 인원) 목록을 "상위 300명 스크롤" 방식에서 자산 관리와 동일한 페이지네이션(20명씩, 이전/다음)으로 변경 · v1.9.31 인사 정보 검색줄·정렬줄 한 줄로 합치고 표 높이 전용 계산(한 화면에 모두 보이게), 상단 통합 검색을 자산·IP·인사 동시 검색 드롭다운으로 전면 개편 · v1.9.32 모바일 반응형 기준폭 조정 — 600px 이하만 좁은 화면 전용 레이아웃(가로탭·통합검색 숨김) 적용, 600~1100px(태블릿·폴드 펼침 등 중간 폭)는 사이드바·통합검색·그래프 그리드 등 PC와 동일한 레이아웃 사용 · v1.9.33 VPN 대역 핑 모니터링 추가 — IP 관리 요약 화면에 대역별 핑 상태 순환 카드(5개씩, 전환 주기 설정 가능), 대역 현황 화면에서 대역별 VPN 핑 대상 IP 지정, 장애 발생 시 텔레그램 단계별 알림(1차 즉시·2차 10분·3차 30분·이후 60분마다, 복구 시 1회) · v1.9.34 통합검색 결과(자산·IP·인사정보 개별 항목) 클릭 동작 변경 — 수정 화면으로 바로 이동하던 것을 해당 화면의 목록(검색어 자동 입력)으로 이동하도록 수정 · v1.9.35 IP 관리 대역 현황에 "전체 대역 자동 등록" 버튼 추가(미설정 숫자 대역에 192.168.&lt;대역&gt;.1을 일괄 등록, 기존 설정·특수 대역은 유지), 보안 설정에 "접속 범위"(내부 접속 전용 모드) 추가 — 등록한 공인 IP/대역에서만 로그인 허용, 자신의 접속 IP가 빠진 채 저장하면 한 번 더 확인 · v1.9.36 IP 관리 대역 현황에 "전체 소속 일괄 등록" 버튼 추가(19개 소속 전체를 순회하며 미설정 숫자 대역에 .1 IP 일괄 등록), VPN 대역 핑 모니터링 카드에 이전(◀)·일시정지/재생(■/▶)·다음(▶) 버튼 추가, 같은 카드의 대역 정렬을 소속 우선에서 대역 번호 오름차순으로 변경 · v1.9.37 대시보드 하단 "PC 수집 현황" 카드를 "소속별 등록 IP"·"VPN 대역 모니터링"(요약 탭과 동일한 순환 카드)로 교체, "VPN 대역 핑 모니터링" 카드명을 "VPN 대역 모니터링"으로 간소화, 전환 주기 입력이 줄바꿈되던 문제 수정 및 이전·일시정지/재생·다음 아이콘을 정사각 중앙정렬 SVG로 교체 · v1.9.38 VPN 대역 모니터링 카드의 페이지 점(dot) 표시 제거, 표를 고정 폭(소속이 길어도 카드 틀이 흔들리지 않도록)으로 변경, 이전·일시정지/재생·다음 아이콘을 좌우 대칭으로 다시 그려 중앙정렬 개선 · v1.9.39 "VPN 대역 모니터링"을 "VPN 모니터링"으로 명칭 축약, 카드 열 너비 재배분 및 "핑 대상 IP"→"대상 IP"로 한 줄 표시, 정상/장애(응답없음) 집계 알약 추가(장애 알약을 누르면 장애만 모아보기), 이전·일시정지/재생·다음 아이콘을 더 뚜렷하게 구별되도록 교체, 원격 지원 "원격 접속 열기"를 "원격 지원 실행"으로 변경하고 제목 옆에 상시 실행 버튼 추가, 원격 지원 목록에 체크박스·선택 삭제·전체 삭제 추가, 월별 자산 현황에 회사·부서 드롭다운 추가(선택 기준으로 수량·그래프·표 재계산), 기간별 자산 변동 필터 순서를 회사→부서→분류로 재배치하고 회사 드롭다운 신규 추가 · v1.9.40 "장애 처리" 기능 신설(db/update_v1.9.40.sql 실행 필요) — 접수 등록 화면, 접수대기/진행중/완료/반려 탭과 상태 변경 모달(담당자 지정·처리 내용), 체크박스 선택/전체 삭제, 대시보드에 KPI·알약 카드 추가, 보고서에 "장애 처리 현황"(기간·회사·부서·분류·상태 필터) 신설, 사이드바에 신규 메뉴 배치(현황 점검 아래·원격 지원 위) 및 실사·인사 정보 순서 교체, VPN 모니터링 카드를 제목·알약·이전/재생/다음·전환주기·적용 버튼까지 한 줄로 정리("갱신 n분 적용"), 대역 현황에 VPN 핑 대상 해제 버튼과 체크박스 선택 해제·전체 소속 일괄 해제 추가, 사이드바 디자인을 체크박스형 아이콘에서 메뉴별 라인아이콘 + 둥근 액티브 하이라이트로 개선 · v1.9.41 대시보드에서 "최근 활동" 카드 삭제, 카드 레이아웃을 1번째 줄 부서별 자산 수·소속별 등록 IP·보증 만료·교체 알림(표 형태 그대로) 3칸, 2번째 줄 VPN 모니터링·장애 처리 현황 2칸으로 재배치 · v1.9.42 대시보드 "회사별 자산" 카드 하단의 "회사를 누르면 바뀝니다 · 상세 보기" 문구를 제목 오른쪽으로 이동, 옆의 자산 유형·자산 상태 카드가 "회사별 자산" 카드 높이에 맞춰 늘어나며 생기던 빈 여백을 제거(세 카드 모두 내용물 높이만큼만 차지) · v1.9.43 대시보드 "회사별 자산"·"자산 유형"·"자산 상태" 3개 카드의 세로 높이를 완전히 동일하게 정렬(내용은 각 카드 안에서 세로 중앙 정렬), 카드 줄 순서를 VPN 모니터링·장애 처리 현황(위) → 부서별 자산 수·소속별 등록 IP·보증 만료 교체 알림(아래)으로 변경 · v1.9.44 IP 추가·수정 창의 "조직명"을 검색형 콤보박스로 변경(IP 대장 필터와 동일 방식), 자산 직접 등록의 "제조사"를 자산분류처럼 고르거나 직접 입력하는 방식으로 변경, "회사"를 필수 선택(빨간 *, "선택 안 함" 제거)으로 변경, 관리자 메뉴 아래 "기준정보 관리" 신설(자산분류·제조사 추가·이름변경·삭제, db/update_v1.9.44.sql 실행 필요), IP 관리에 "VPN 장비 현황" 탭 신설(대역 현황과 RPA PC 사이 — 제조사·장비명·펌웨어·공인IP·S/N·EOL 등 관리, 노션 내보내기 274건 최초 적재, 자동 동기화는 미연결) · v1.9.45 VPN 장비 현황 표 열 순서/구성 수정 — 맨 앞에 "번호"(행 순번) 열 추가, "IP 대역"을 끝자리 숫자가 아닌 "192.168.N" 전체 형태로 표시, "장비종류·EOL날짜·출처" 열 제거, "S/N"과 "비고" 순서 교체(S/N을 비고보다 앞으로) · v1.9.46 VPN 장비 현황 검색창 입력 시 포커스가 끊기던 버그 수정(목록 부분만 갱신), VPN 대역 데이터 오류 수정(172.x 대역 8건이 192.168.N으로 잘못 저장·표시되던 문제 — 원본대로 복구 + 대역을 전체 문자열로 저장), VPN 장비 수정 화면 필드 재배치(대역·본사/제조사명·장비명/공인IP·S/N/펌웨어Ver·EOL날짜 각 1:1, 장비종류 제거) 및 대역을 "192.168.5"처럼 전체 입력하도록 변경, 사이드바 메뉴 글씨 시인성 개선(비활성 메뉴 밝게, 선택 메뉴 그라데이션+좌측 강조바), "내 계정"에 비밀번호 변경 추가 및 초기화된 비밀번호로 로그인 시 변경 전까지 다른 화면 사용 차단, 기준정보 관리에 "모델명" 탭 신설(제조사별로 구분 관리, 탭 순서 제조사→자산분류→모델명)과 자산 직접 등록의 모델명을 제조사에 맞는 드롭다운 선택으로 변경(미등록 모델은 기준정보 관리로 안내), 보안 설정 "해외 접속 차단"을 서버 환경변수 대신 화면 토글 스위치로 변경(db/update_v1.9.46.sql 실행 필요) · v1.9.47 메인 관리자도 "보안 설정" 화면에서 본인 비밀번호 변경 가능하도록 카드 추가(지금까지는 일반 관리자만 가능), 조회 전용 계정에 "내 계정" 메뉴를 신설하되 비밀번호 입력칸 없이 "메인/일반 관리자에게 재설정 요청" 안내만 표시 · v1.9.48 VPN 장비 현황 "지금 동기화" 버튼을 노션 자동 동기화와 실제로 연결(db/update_v1.9.48.sql, notion-vpn-sync 함수 배포 및 Secrets에 NOTION_API_KEY 등록 필요) — 노션 → 이 시스템 단방향, 노션 행 고유 ID로 매칭(오인식 방지), 직접 수정한 항목은 덮어쓰지 않음, 노션에서 지워진 행은 자동 삭제 대신 건수만 표시, 목록 상단에 "마지막 동기화" 시각 표시 · v1.9.49 IP 관리(VPN 장비 현황·IP 대장) 목록에서 "(미배정)" 행을 연한 분홍 배경 + 빨간 글씨로 강조 표시, "장애 접수 등록" 화면 전면 재배치(db/update_v1.9.49.sql 실행 필요) — "사용자 ID"를 입력하면 인사 정보를 자동 조회해 사용자명·소속명·직책을 자동 입력(일치하면 읽기 전용, 불일치하면 소속명(검색형 콤보박스)·직책(드롭다운)·사용자명을 직접 입력), "회사" 드롭다운 추가(자동 입력 대상 아님 — 같은 사번이 회사를 겸하는 경우가 있어 항상 직접 선택), "요청자/연락처"를 "연락처"로 분리해 전화번호만 입력, "담당자"를 자유 입력에서 인사 정보상 전산지원파트 재직자를 고르는 필수 드롭다운으로 변경(미지정 옵션 삭제) · v1.9.50 "상태 변경" 모달에 접수 정보(접수번호·접수일시·사용자 ID·사용자명·소속명·회사·직책·연락처·희망일·분류·상세내용)를 항목별로 표시, "처리 내용" 입력칸을 3줄→6줄로 확대, 장애 접수 목록에서 행을 더블클릭하면 접수부터 지금까지의 상태 변경 이력을 시간순 타임라인으로 보여주는 "처리 이력" 창 추가(새 테이블 없이 기존 이력 관리 로그 재활용) · v1.9.51 "장애 처리" 상태 변경·담당자 지정·처리 내용이 이력 관리(감사 로그)에 전혀 기록되지 않던 버그 수정(v1.9.40부터 있던 문제 — fault_tickets 테이블이 자동 기록 대상 목록에 빠져 있었음) — 접수 등록 이력은 그대로 남아있었고, 이번 수정 이후의 상태 변경·담당자 지정·처리 내용 입력부터 "처리 이력"에 정상적으로 쌓입니다(수정 전에 있었던 상태 변경 기록은 복구되지 않습니다) · v1.9.52 "장애 처리 — 처리 이력"을 일반 관리자도 볼 수 있도록 권한 추가(db/update_v1.9.52.sql 실행 필요) — 지금까지 이력 관리(감사 로그)는 메인 관리자만 열람 가능해 일반 관리자는 "처리 이력"이 항상 빈 화면으로 보였는데, "장애 ..."로 시작하는 이력만 일반 관리자도 추가로 볼 수 있게 DB 권한을 좁게 허용(다른 이력·"이력 관리" 메뉴는 기존처럼 메인 관리자 전용 유지) · v1.9.53 "IP 추가/수정" 창 필드 재배치(목업 Frame 77) — 소속(건물명)·층을 한 줄 2칸으로, 대역·IP 입력·"빈 IP 추천" 버튼을 한 줄 3칸으로 묶음(동작은 동일, 위치만 이동) · v1.9.54 자산 직접 등록 화면 개선(목업 Frame 78) — "제조사"를 조직명과 같은 검색형 콤보박스로 변경(선택 후에도 입력칸 클릭·▾ 화살표로 전체 목록 다시 열림, 지금까지는 백스페이스로 지워야만 다시 열렸음), "모델명" 드롭다운에 기준정보 관리 등록 모델뿐 아니라 그 제조사로 이미 등록된 자산들의 실제 모델명도 "(기존 자산)" 표시로 함께 표시(버그 수정), "위치"를 자유 텍스트에서 기존 자산 위치 전체를 검색하는 콤보박스로 변경(목록에 없으면 그대로 입력해 새 위치 등록), 등록 화면 가로 폭을 전체 폭에서 약 2/3(최대 980px)로 축소 · v1.9.55 자산 직접 등록 2차 보완(목업 Frame 79) — 모델명 드롭다운에서 모델명이 선택한 제조사명과 똑같은 더미 값(예: 제조사·모델명 모두 "TETRA")은 제외, "회사"를 폼 맨 위로 이동하고 회사에 따라 관리번호 접두문자를 자동 결정(A+에셋="A-", 파인랩="F-", 원수사="W-") — 채번(다음 순번) 계산도 같은 접두문자 안에서만 세도록 변경, "위치" 콤보박스의 데이터 소스를 기존 위치값(일부 주소 혼입)에서 소속명과 같은 조직명 목록으로 교체 · v1.9.56 VPN 장비 현황 중복 수정 — 이미 등록된 대역과 겹치는 신규 행은 노션 동기화가 자동으로 추가하지 않고 "건너뜀"으로 집계해 관리자가 직접 확인하게 함, "VPN 장비 추가/수정" 창에서 이미 등록된 대역을 입력하면 저장 전에 미리 안내(중복 의심); 중복의 진짜 원인도 함께 수정 — v1.9.46에서 대역을 "192.168.N" 전체 문자열로 저장하도록 통일했는데, 노션 동기화 함수의 normalizeBand()가 192.168.x만 끝자리 숫자로 다시 줄여 저장하는 옛날 방식이어서 기존 행과 매칭되지 못하고 동기화 때마다 같은 대역 행이 하나씩 더 생기던 버그였음(더 이상 줄이지 않고 전체 문자열 그대로 저장·매칭하도록 수정), 이미 쌓인 중복(겉보기엔 똑같아 보이지만 대역 저장 형식이 달라 단순 비교로는 못 잡던 행 포함) 정리용 SQL 제공(db/cleanup_vpn_dup_v1.9.56.sql), "지금 동기화" 옆에 "엑셀 가져오기"·"엑셀 내보내기" 버튼 추가(목업 Frame 80) — 노션 자동 동기화와는 별개로 엑셀 파일로 직접 등록·내보내기 가능, 가져오기는 저장 전 미리보기에서 이미 등록된 대역과 겹치는 행을 노란 배경 + 기본 체크 해제로 표시해 중복 유입 방지(원하면 체크해서 포함 가능) · v1.9.57 자산 관리에 "＋ 일괄 등록" 메뉴 신설(목업 Frame 81) — 양식 다운로드(빈 엑셀) · 일괄 등록하기(회사 선택 후 파일 업로드 → 미리보기에서 시리얼 번호 중복 행은 노란 배경 + 기본 체크 해제 → 체크된 항목만 등록, 관리번호 없는 행은 회사·분류·연도 기준 자동 채번), 데이터 관리의 "자산 대장" 업로드가 관리번호(자산코드) 없는 행도 더 이상 제외하지 않고 회사를 고르면 신규 등록(자동 채번)으로 처리하도록 수정(목업 Frame 82), "시리얼 번호 채우기" 카드 삭제(자산 대장 업로드가 신규 등록까지 처리하게 되어 불필요), QR코드 출력의 라벨 크기를 작게·보통·크게 고정 3개에서 "기본값"(폼텍 라벨 LS-3104, 62.7×30.1mm·27칸)과 "사용자 정의"(가로·세로·출력 장수 직접 입력, 기본값 포함 최대 5개까지 추가·삭제 가능)로 개편하고 라벨 내용을 QR+관리번호 1줄에서 QR(왼쪽, 작게)+관리번호·제조사모델명·S/N 3줄(오른쪽)로 변경(목업 Frame 83), 자산 관리 목록에서 "회사" 열 삭제(이미 회사별로 필터링되어 중복)하고 "관리번호" 다음에 "시리얼 번호" 열 추가, 자산 상세 화면에 제조년월 아래 "보증만료(제조년월+5년)"를 목록과 동일한 규칙(3개월 이내·만료=빨강)으로 자동 계산해 표시(목업 Frame 84)'],
       ['이 엑셀과 v1.7(이전 수기 파일)의 차이', '예전 파일의 수식·드롭다운·시트보호는 웹 시스템이 대신하므로 이 엑셀에는 값만 들어있습니다. [대역마스터]는 선택식 1~254 격자 대신 소속·대역별 집계표로 제공됩니다.']
     ];
     var r = 5;
