@@ -3,19 +3,19 @@ body{margin:0;font-family:'Segoe UI','Malgun Gothic','Noto Sans KR',sans-serif;b
 button{font-family:inherit;cursor:pointer}
 a{color:#0f6cbd;text-decoration:none}
 .layout{display:flex;height:100vh}
-.side{width:208px;flex:none;background:#171B26;padding-top:10px;display:flex;flex-direction:column}   /* v1.9.65: 다크 차콜 + 블루 포인트로 변경(채택안) */
-.brand{display:flex;align-items:center;justify-content:center;position:relative;padding:8px 18px 16px;font-size:15px;font-weight:700;color:#fff;cursor:pointer}.brand:hover{color:#fff;opacity:.85}.brand span{position:absolute;right:18px;color:#60A5FA;font-size:11px;margin-left:0;font-weight:600}   /* v1.9.65: 로고 중앙 정렬 + 버전 우측 정렬 */
+.side{width:208px;flex:none;background:#14233a;padding-top:10px;display:flex;flex-direction:column}   /* v1.9.66: 목업 검토 후 기존 네이비+하늘색 포인트 테마로 복귀 */
+.brand{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 18px 16px;font-size:15px;font-weight:700;color:#fff;cursor:pointer}.brand:hover{color:#fff;opacity:.85}.brand span{color:#9FD3FF;font-size:11px;font-weight:600}   /* v1.9.66: 로고+버전을 한 묶음으로 가운데 정렬 */
 .nav{padding:0 10px}
-.nav a{display:flex;align-items:center;gap:11px;height:34px;padding:0 12px;margin-bottom:1px;border-radius:8px;color:#9CA3AF;font-size:12.5px;font-weight:500}   /* v1.9.65: 다크 테마에 맞춰 비활성 글씨색 조정 */
-.nav a:hover{background:#20242F;color:#fff}
-.nav a.on{background:#2563EB;color:#fff;font-weight:700;position:relative;box-shadow:none}   /* v1.9.65: 그라데이션 대신 단색 블루 포인트로 변경(채택안) */
+.nav a{display:flex;align-items:center;gap:11px;height:34px;padding:0 12px;margin-bottom:1px;border-radius:8px;color:#9FD3FF;font-size:12.5px;font-weight:500;border-left:3px solid transparent}   /* v1.9.66: 기존 네이비 테마 복귀 */
+.nav a:hover{background:#1E3A5F;color:#fff}
+.nav a.on{background:#1E3A5F;color:#fff;font-weight:700;position:relative;box-shadow:none;border-left:3px solid #4aa3ff}   /* v1.9.66: 기존 네이비 테마 복귀(좌측 강조바) */
 .nav a.on::before{display:none}
-.nav a .navic{width:15px;height:15px;flex:none;color:#6B7280}
-.nav a:hover .navic{color:#D1D5DB}
+.nav a .navic{width:15px;height:15px;flex:none;color:#9FD3FF}
+.nav a:hover .navic{color:#fff}
 .nav a.on .navic{color:#fff}
-.nav .soon{display:flex;align-items:center;justify-content:space-between;height:30px;padding:0 12px;color:#5B6472;font-size:11.5px}
-.nav .soon i{font-style:normal;font-size:10px;background:#242938;color:#8B93A3;border-radius:8px;padding:0 6px}
-.nav .sep{margin:14px 12px 6px;padding-top:10px;border-top:1px solid #262B38;font-size:10px;letter-spacing:.06em;color:#5B6472;text-transform:uppercase}
+.nav .soon{display:flex;align-items:center;justify-content:space-between;height:30px;padding:0 12px;color:#6B96C2;font-size:11.5px}
+.nav .soon i{font-style:normal;font-size:10px;background:#1E3A5F;color:#9FD3FF;border-radius:8px;padding:0 6px}
+.nav .sep{margin:14px 12px 6px;padding-top:10px;border-top:1px solid #1E3A5F;font-size:10px;letter-spacing:.06em;color:#6B96C2;text-transform:uppercase}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{height:48px;flex:none;background:#fff;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;padding:0 20px;gap:12px}
 .top .sp{flex:1}.top .who{font-size:12px;color:#5c5c5c}
@@ -421,13 +421,18 @@ body.viewer .wonly{display:none!important}
 tr.unassigned-row td{background:#fdeef0}
 tr.unassigned-row td .unassigned-tag{color:#c0392b;font-weight:600}
 
-/* v1.9.50 Frame 75: "상태 변경"·"처리 이력" 모달 — 접수 상세 정보 2열 표시 */
-.fig{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-bottom:14px}   /* v1.9.65: 항목별 카드 그룹 스타일로 변경(목업 채택) */
-.fig .full{grid-column:1/-1}
-.fig .kv2{margin-bottom:0;background:#F8F9FB;border-radius:8px;padding:8px 12px}
-.fig .kv2.full{background:#F8F9FB}
-.fig .kv2 .k{font-size:10.5px;color:#8a8f98;margin-bottom:2px;font-weight:600}
-.fig .kv2 .v{font-size:12.5px;color:#1a1a1a;font-weight:500}
+/* v1.9.50 Frame 75: "상태 변경"·"처리 이력" 모달 — 접수 상세 정보 표시 / v1.9.66: 항목별 완전 분리(필드당 한 줄) + 처리 내용 글씨 축소(목업 ④ 채택) */
+.fig{margin-bottom:14px}
+.fig .figpair{display:flex;gap:8px;margin-bottom:8px}
+.fig .figpair .kv2{flex:1;margin-bottom:0;background:#F8F9FB;border-radius:8px;padding:8px 12px}
+.fig .figpair .kv2 .k{font-size:10.5px;color:#8a8f98;margin-bottom:2px;font-weight:600}
+.fig .figpair .kv2 .v{font-size:12.5px;color:#1a1a1a;font-weight:500}
+.fig .figrow{display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid #F1F2F4;font-size:12.5px}
+.fig .figrow .k{color:#8a8f98;font-weight:600}
+.fig .figrow .v{color:#1a1a1a;font-weight:500;text-align:right}
+.fig .fignote{background:#EAF7EE;border-radius:8px;padding:8px 12px;margin-top:10px}
+.fig .fignote .k{color:#1e8e3e;font-size:10.5px;font-weight:700;margin-bottom:3px}
+.fig .fignote .v{font-size:12px;font-weight:500;color:#1e5c33;line-height:1.5;white-space:pre-wrap}
 
 /* v1.9.50 Frame 76: 장애 접수 목록 더블클릭 → 처리 이력 타임라인 */
 .timeline{padding:2px 0 0}
