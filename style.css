@@ -3,19 +3,19 @@ body{margin:0;font-family:'Segoe UI','Malgun Gothic','Noto Sans KR',sans-serif;b
 button{font-family:inherit;cursor:pointer}
 a{color:#0f6cbd;text-decoration:none}
 .layout{display:flex;height:100vh}
-.side{width:208px;flex:none;background:#14233a;padding-top:10px;display:flex;flex-direction:column}
-.brand{display:block;padding:8px 18px 16px;font-size:15px;font-weight:700;color:#fff;cursor:pointer}.brand:hover{color:#fff;opacity:.85}.brand span{color:#4aa3ff;font-size:12px;margin-left:6px;font-weight:600}
+.side{width:208px;flex:none;background:#171B26;padding-top:10px;display:flex;flex-direction:column}   /* v1.9.65: 다크 차콜 + 블루 포인트로 변경(채택안) */
+.brand{display:flex;align-items:center;justify-content:center;position:relative;padding:8px 18px 16px;font-size:15px;font-weight:700;color:#fff;cursor:pointer}.brand:hover{color:#fff;opacity:.85}.brand span{position:absolute;right:18px;color:#60A5FA;font-size:11px;margin-left:0;font-weight:600}   /* v1.9.65: 로고 중앙 정렬 + 버전 우측 정렬 */
 .nav{padding:0 10px}
-.nav a{display:flex;align-items:center;gap:11px;height:34px;padding:0 12px;margin-bottom:1px;border-radius:8px;color:#d7e1f2;font-size:12.5px;font-weight:500}   /* v1.9.46: 비활성 메뉴 글씨를 더 밝고 굵게(시인성 개선) */
-.nav a:hover{background:#1b2f4d;color:#fff}
-.nav a.on{background:linear-gradient(90deg,#2f6fb8,#1f4f8c);color:#fff;font-weight:700;position:relative;box-shadow:0 1px 4px rgba(0,0,0,.25)}   /* v1.9.46: 선택 메뉴 그라데이션 강조 */
-.nav a.on::before{content:'';position:absolute;left:-2px;top:6px;bottom:6px;width:4px;border-radius:3px;background:#5ec2ff}
-.nav a .navic{width:15px;height:15px;flex:none;color:#9fb3cf}
-.nav a:hover .navic{color:#bcd1ec}
-.nav a.on .navic{color:#8fe0ff}
-.nav .soon{display:flex;align-items:center;justify-content:space-between;height:30px;padding:0 12px;color:#64789a;font-size:11.5px}
-.nav .soon i{font-style:normal;font-size:10px;background:#243750;color:#8fa2bd;border-radius:8px;padding:0 6px}
-.nav .sep{margin:14px 12px 6px;padding-top:10px;border-top:1px solid #22354f;font-size:10px;letter-spacing:.06em;color:#5f7694;text-transform:uppercase}
+.nav a{display:flex;align-items:center;gap:11px;height:34px;padding:0 12px;margin-bottom:1px;border-radius:8px;color:#9CA3AF;font-size:12.5px;font-weight:500}   /* v1.9.65: 다크 테마에 맞춰 비활성 글씨색 조정 */
+.nav a:hover{background:#20242F;color:#fff}
+.nav a.on{background:#2563EB;color:#fff;font-weight:700;position:relative;box-shadow:none}   /* v1.9.65: 그라데이션 대신 단색 블루 포인트로 변경(채택안) */
+.nav a.on::before{display:none}
+.nav a .navic{width:15px;height:15px;flex:none;color:#6B7280}
+.nav a:hover .navic{color:#D1D5DB}
+.nav a.on .navic{color:#fff}
+.nav .soon{display:flex;align-items:center;justify-content:space-between;height:30px;padding:0 12px;color:#5B6472;font-size:11.5px}
+.nav .soon i{font-style:normal;font-size:10px;background:#242938;color:#8B93A3;border-radius:8px;padding:0 6px}
+.nav .sep{margin:14px 12px 6px;padding-top:10px;border-top:1px solid #262B38;font-size:10px;letter-spacing:.06em;color:#5B6472;text-transform:uppercase}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{height:48px;flex:none;background:#fff;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;padding:0 20px;gap:12px}
 .top .sp{flex:1}.top .who{font-size:12px;color:#5c5c5c}
@@ -99,6 +99,15 @@ textarea{height:70px;padding:8px 10px;width:100%}
 .err{color:#c42b1c;font-size:12px;margin-top:10px}
 .note{font-size:11.5px;color:#5c5c5c;line-height:1.6}
 .pager{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:10px 0;font-size:11.5px;color:#5c5c5c}
+/* v1.9.65: 번호형 페이지네이션(자산 관리·IP 대장·인사 정보·이력 관리·장애 처리 공통) */
+.pagerN{display:flex;align-items:center;justify-content:space-between;margin:10px 0;font-size:12px;color:#5c6372;gap:10px;flex-wrap:wrap}
+.pagerN .pgn-cnt{color:#5c6372}
+.pagerN .pgn-ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pgn-btn{padding:6px 12px;border-radius:7px;border:1px solid #DFE3E8;background:#fff;color:#374151;font-size:12px;font-weight:600}
+.pgn-btn:disabled{background:#F3F4F6;color:#B0B6C0;cursor:not-allowed}
+.pgn-num{width:30px;height:30px;border-radius:7px;border:1px solid #DFE3E8;background:#fff;color:#374151;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.pgn-num.on{background:#2563EB;border-color:#2563EB;color:#fff}
+.pgn-dots{color:#9CA3AF;font-size:12px;padding:0 2px}
 .drop{border:2px dashed #bcd7f2;border-radius:8px;padding:26px;text-align:center;background:#fbfdff;color:#5c5c5c}
 .demo{background:#fff4e5;color:#7a4a00;text-align:center;font-size:12px;padding:5px}
 @media print{.side,.top,.noprint{display:none!important}}
@@ -413,11 +422,12 @@ tr.unassigned-row td{background:#fdeef0}
 tr.unassigned-row td .unassigned-tag{color:#c0392b;font-weight:600}
 
 /* v1.9.50 Frame 75: "상태 변경"·"처리 이력" 모달 — 접수 상세 정보 2열 표시 */
-.fig{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #eef0f3}
+.fig{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-bottom:14px}   /* v1.9.65: 항목별 카드 그룹 스타일로 변경(목업 채택) */
 .fig .full{grid-column:1/-1}
-.fig .kv2{margin-bottom:9px}
-.fig .kv2 .k{font-size:10.5px;color:#8a8f98;margin-bottom:1px}
-.fig .kv2 .v{font-size:12.5px;color:#1a1a1a}
+.fig .kv2{margin-bottom:0;background:#F8F9FB;border-radius:8px;padding:8px 12px}
+.fig .kv2.full{background:#F8F9FB}
+.fig .kv2 .k{font-size:10.5px;color:#8a8f98;margin-bottom:2px;font-weight:600}
+.fig .kv2 .v{font-size:12.5px;color:#1a1a1a;font-weight:500}
 
 /* v1.9.50 Frame 76: 장애 접수 목록 더블클릭 → 처리 이력 타임라인 */
 .timeline{padding:2px 0 0}
