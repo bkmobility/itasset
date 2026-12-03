@@ -1,4 +1,4 @@
-/* IT 자산관리시스템 v1.9.74 - 관리자 웹 (정적 페이지, Supabase 연동)
+/* IT 자산관리시스템 v1.9.75 - 관리자 웹 (정적 페이지, Supabase 연동)
    v1.9.15: "IP 관리" 메뉴 1차 — IP 대장(요약/목록/대역 현황), 점검(자동) 계산, 조회 전용 마스킹.
    v1.9.16: "IP 관리" 2차 — RPA PC 탭, 엑셀 내보내기(ExcelJS, 10개 시트, 값만/서식·보호 없음), 요약 도넛차트.
    v1.9.17: IP 요약 도넛 카드 16개(속초사업단·전략채널지원파트·본사직할 제외)로 확장, 대시보드 하단 3칸(소속별 등록 IP 카드 추가),
@@ -16,7 +16,7 @@
   if (!DEMO) sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
 
   var PC_CATS = ['PC', '노트북', 'PC 본체'];
-  var S = { assets: [], employees: [], devices: [], history: [], support: [], supportErr: false, imports: [], impErr: false, ips: [], ipErr: false, rpas: [], rpaErr: false, catalog: [], catalogErr: false, vpnDevices: [], vpnErr: false, user: null };
+  var S = { assets: [], employees: [], devices: [], history: [], support: [], supportErr: false, imports: [], impErr: false, ips: [], ipErr: false, rpas: [], rpaErr: false, catalog: [], catalogErr: false, vpnDevices: [], vpnErr: false, requests: [], requestsErr: false, user: null };   // v1.9.75: 폐기/교체/신규 신청(requests) 초기값 추가
   var CO = ['A+에셋', '파인랩', '원수사'];   // v1.9.6: 자산의 회사 (대시보드·회사별 자산)
 
   // v1.9.65: 자산 관리·IP 대장·인사 정보·이력 관리·장애 처리 공통 번호형 페이지네이션
@@ -251,7 +251,7 @@
     var q = S.employees[S.employees.length - 1]; if (q && !q.__d) { q.__d = 1; q.active = false; q.left_at = dstr(new Date(y, m, 2)); q.left_est = true; }
   }
   async function loadAll() {
-    if (DEMO) { var d = demoData(); S.assets = d.assets.map(function (a) { return a; }); S.employees = d.employees; S.devices = d.devices; S.history = d.history; S.support = d.support; S.monitors = d.monitors; S.ips = d.ips; S.rpas = d.rpas; S.faults = d.faults; S.imports = S.imports || []; S.catalog = S.catalog || []; S.vpnDevices = S.vpnDevices || []; S.dates = true; S.est = true; demoDates(); rebuildAssets(); return; }
+    if (DEMO) { var d = demoData(); S.assets = d.assets.map(function (a) { return a; }); S.employees = d.employees; S.devices = d.devices; S.history = d.history; S.support = d.support; S.monitors = d.monitors; S.ips = d.ips; S.rpas = d.rpas; S.faults = d.faults; S.requests = d.requests || []; S.imports = S.imports || []; S.catalog = S.catalog || []; S.vpnDevices = S.vpnDevices || []; S.dates = true; S.est = true; demoDates(); rebuildAssets(); return; }
     var res = await Promise.all([fetchAll('assets', 'asset_no'), fetchAll('employees', 'emp_no'), fetchAll('devices', 'mac'),
       sb.from('asset_history').select('*').order('created_at', { ascending: false }).limit(50)]);
     S.assets = res[0]; S.employees = res[1]; S.devices = res[2]; S.history = res[3].data || [];
@@ -271,6 +271,7 @@
     try { S.catalog = await fetchAll('asset_catalog', 'id'); S.catalogErr = false; } catch (e) { S.catalog = []; S.catalogErr = true; }   // v1.9.44 SQL 실행 전에도 나머지 화면은 동작
     try { S.vpnDevices = await fetchAll('vpn_devices', 'id'); S.vpnErr = false; } catch (e) { S.vpnDevices = []; S.vpnErr = true; }   // v1.9.44 SQL 실행 전에도 나머지 화면은 동작
     try { S.faults = await fetchAll('fault_tickets', 'created_at'); S.faults.reverse(); S.faultErr = false; } catch (e) { S.faults = []; S.faultErr = true; }   // v1.9.40 SQL(update_v1.9.40.sql) 실행 전에도 나머지 화면은 동작 / v1.9.66: .limit(2000) 단건 호출이 Supabase Max Rows(1,000건) 설정에 걸려 1,000건만 표시되던 버그 수정 — fetchAll(페이지네이션) 적용
+    try { S.requests = await fetchAll('requests', 'created_at'); S.requests.reverse(); S.requestsErr = false; } catch (e) { S.requests = []; S.requestsErr = true; }   // v1.9.75: 폐기/교체/신규 신청(공용 테이블, req_type 구분) — db/update_v1.9.75.sql 실행 전에도 나머지 화면은 동작. fault_tickets 는 그대로 유지(건드리지 않음)
     rebuildAssets(); snapDaily();
   }
   // 자산 + 연결된 PC + 사용자 불일치를 클라이언트에서 계산 (v_assets 와 같은 규칙)
@@ -505,7 +506,7 @@
   var CATG = ['모니터', 'PC', '노트북', '스캐너', '기타'], CATG_COL = { '모니터': '#2f7df6', 'PC': '#1e8e3e', '노트북': '#c42b1c', '스캐너': '#e9a100', '기타': '#b0b7c3' };
   function catGrp(c) { c = String(c || ''); return c === '모니터' ? '모니터' : (c === 'PC' || c === 'PC 본체') ? 'PC' : c === '노트북' ? '노트북' : /스캐너/.test(c) ? '스캐너' : '기타'; }
   // v1.9.40: 사이드바 순서 재배치 — "장애 처리"를 신설해 "현황 점검" 아래·"원격 지원" 위에 배치, "실사(재물조사)"를 "인사 정보"보다 앞으로
-  var ROUTES = [['dashboard', '대시보드'], ['assets', '자산 관리'], ['ip', 'IP 관리'], ['check', '현황 점검'], ['fault', '장애 처리'], ['support', '원격 지원'], ['inventory', '실사 (재물조사)'], ['employees', '인사 정보']];
+  var ROUTES = [['dashboard', '대시보드'], ['assets', '자산 관리'], ['ip', 'IP 관리'], ['check', '현황 점검'], ['fault', '장애 처리'], ['replace', '교체 신청'], ['newreq', '신규 신청'], ['dispose', '폐기 신청'], ['support', '원격 지원'], ['inventory', '실사 (재물조사)'], ['employees', '인사 정보']];   // v1.9.75(목업 반영): itmgr(2026-12-04 종료 예정) 폐기/교체/신규 신청 이관 — "장애 처리" 아래 교체→신규→폐기 순서로 추가
   function navRoutes() { if (isMain()) return ROUTES.concat([['data', '데이터 관리'], ['audit', '이력 관리'], ['admins', '관리자'], ['catalog', '기준정보 관리'], ['reports', '보고서'], ['security', '보안 설정']]); return ROUTES.concat([['myaccount', '내 계정']]); }   // v1.9.5: 이력 관리·관리자·보고서는 메인 관리자 전용 / v1.9.11: 보안 설정도 메인 관리자 전용 / v1.9.12: 일반 관리자는 "내 계정"에서 본인 OTP 관리 / v1.9.18: 데이터 관리(엑셀 업로드)도 메인 관리자 전용으로 변경 / v1.9.44: "관리자" 아래에 "기준정보 관리"(자산분류·제조사) 추가 / v1.9.47: 조회 전용 계정도 "내 계정" 메뉴 노출(비밀번호 변경은 안내만)
   // v1.9.40: 사이드바 전용 라인아이콘 — 메뉴마다 다른 모양으로, 체크박스형 반복 아이콘을 대체
   var NAV_ICONS = {
@@ -514,6 +515,9 @@
     ip: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v6M12 13l-6 4M12 13l6 4"/>',
     check: '<path d="M3 12a9 9 0 1 0 9-9"/><path d="M12 7v5l3 2"/>',
     fault: '<path d="M10.3 3.9 2 18a1 1 0 0 0 .9 1.5h18.2A1 1 0 0 0 22 18L13.7 3.9a1 1 0 0 0-1.7 0Z"/><path d="M12 9v4"/><circle cx="12" cy="16.3" r=".4" fill="currentColor"/>',
+    replace: '<path d="M17 2l4 4-4 4"/><path d="M3 12v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 12v1a4 4 0 0 1-4 4H3"/>',
+    newreq: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M12 12v6M9 15h6"/>',
+    dispose: '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v5M14 11v5"/>',
     support: '<path d="M3 10a9 9 0 0 1 18 0v6a2 2 0 0 1-2 2h-1v-7h3"/><path d="M3 16v-6h3v7H4a1 1 0 0 1-1-1Z"/>',
     inventory: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M9 12l2 2 4-4"/>',
     employees: '<circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/>',
@@ -530,12 +534,13 @@
   function shell(active, html) {
     var nav = navRoutes().map(function (r) {
       var n = r[0] === 'support' ? S.support.filter(function (x) { return x.status === 'received'; }).length
-        : r[0] === 'fault' ? (S.faults || []).filter(function (x) { return x.status === 'pending'; }).length : 0;
+        : r[0] === 'fault' ? (S.faults || []).filter(function (x) { return x.status === 'pending'; }).length
+        : (r[0] === 'replace' || r[0] === 'newreq' || r[0] === 'dispose') ? (S.requests || []).filter(function (x) { return x.req_type === REQ_ROUTE2TYPE[r[0]] && x.status === 'pending'; }).length : 0;
       return '<a href="#/' + r[0] + '" class="' + (r[0] === active ? 'on' : '') + '">' + navIcon(r[0]) + r[1] + (n ? '<span class="cnt">' + n + '</span>' : '') + '</a>';
     }).join('');
     var soon = ['소프트웨어·라이선스', '수명주기·보증', '신청·승인'].map(function (t) { return '<div class="soon">' + t + '<i>예정</i></div>'; }).join('');
     $app.innerHTML = (DEMO ? '<div class="demo">데모 모드 — 예시 데이터이며 저장되지 않습니다. config.js 에 Supabase 정보를 넣으면 실제 데이터가 표시됩니다.</div>' : '') +
-      '<div class="layout"' + (DEMO ? ' style="height:calc(100vh - 26px)"' : '') + '><div class="side"><a class="brand" href="https://bkmobility.github.io/itasset/">IT Asset<span>v1.9.74</span></a><div class="nav">' + nav + '<div class="sep">다음 버전</div>' + soon + '</div></div>' +
+      '<div class="layout"' + (DEMO ? ' style="height:calc(100vh - 26px)"' : '') + '><div class="side"><a class="brand" href="https://bkmobility.github.io/itasset/">IT Asset<span>v1.9.75</span></a><div class="nav">' + nav + '<div class="sep">다음 버전</div>' + soon + '</div></div>' +
       '<div class="main"><div class="top"><div class="gswrap"><input type="search" id="gs" class="gs" autocomplete="off" placeholder="통합 검색 (자산·IP·인사 전체) (Enter)" value="' + esc(F.q) + '"><div class="gsdrop" id="gsdrop" style="display:none"></div></div><a class="btn sm qrtop" href="#/scan" title="자산 QR 스티커 스캔 (모든 전산장비)">▣ QR 스캔</a><div class="sp"></div><div class="who" title="' + esc(adminLabel()) + '">' + whoHtml() + '</div>' + (DEMO ? '' : '<button class="btn sm" id="logout">로그아웃</button>') + '</div><div class="content" id="view">' + (isViewer() ? '<div class="vbanner">조회 전용 계정입니다. 수정·업로드·처리·QR 출력 기능은 사용할 수 없습니다.</div>' : '') + html + '</div></div></div>';
     document.body.classList.toggle('viewer', isViewer());
     var gs = $('#gs'), gsdrop = $('#gsdrop');   // v1.9.31: Frame 28 — 통합 검색(자산·IP·인사 동시 검색) 드롭다운
@@ -1621,12 +1626,12 @@
     return m ? (FAULT_ASSIGNEE_DEPT + ' ' + m.name + ' ' + m.title) : name;
   }
   // v1.9.49: 장애 접수 등록 — 인사 정보에 없는 사번으로 수기 입력할 때 고르는 직책 목록(영문 먼저, 한글은 가나다순)
-  var FAULT_TITLE_OPTS = ['EM', 'FM팀장', 'TFA', '마케팅부사장', '마케팅이사', '본부장', '사업단장', '지사장', '지점장', '파트장', '프로'];
+  var FAULT_TITLE_OPTS = ['EM', 'FM팀장', 'TFA', '마케팅부사장', '마케팅상무', '마케팅이사', '본부장', '사업단장', '지사장', '지점장', '파트장', '프로'];   // v1.9.75: "마케팅이사" 위에 "마케팅상무" 추가(목업 반영)
   async function dbFaultCreate(data) {
     needWrite();
     var row = { org: data.org || null, user_name: data.user_name || null, asset_no: data.asset_no || null, cat_major: data.cat_major, cat_minor: data.cat_minor || null, detail: data.detail || null, due_date: data.due_date || null, status: 'pending', assignee: data.assignee || null, emp_no: data.emp_no || null, company: data.company || null, title: data.title || null, contact: data.contact || null, resolve_note: data.resolve_note || null };
     if (!DEMO) { var r = await sb.from('fault_tickets').insert(row).select().single(); if (r.error) throw r.error; row = r.data; S.faults.unshift(row); }
-    else { row.id = 'f' + Date.now(); row.ticket_no = 'A-' + ymd(new Date()).replace(/-/g, '') + '-' + ('00' + ((S.faults || []).length + 1)).slice(-3); row.created_at = new Date().toISOString(); row.resolved_at = null; S.faults = S.faults || []; S.faults.unshift(row); }
+    else { row.id = 'f' + Date.now(); row.ticket_no = 'A-' + ymd(new Date()).replace(/-/g, '') + '-' + ('00' + ((S.faults || []).length + 1)).slice(-3); row.created_at = new Date().toISOString(); row.resolved_at = null; S.faults = S.faults || []; S.faults.unshift(row); }   // v1.9.75: 실제 운영 DB는 "A-" 접두어로 채번됨(화면 확인) — db/update_v1.9.40.sql의 'F-' 트리거는 이후 Supabase에서 직접 "A-"로 수정된 것으로 보임(로컬 파일 미반영)
     await auditPost({ action: 'create', target: '장애 접수' + (row.ticket_no ? ' (' + row.ticket_no + ')' : ''), summary: '장애 접수 · ' + data.cat_major + (data.cat_minor ? '/' + data.cat_minor : '') + ' · ' + (data.detail || ''), detail: { via: '장애 처리 · 접수 등록' } });
     return row;
   }
@@ -1839,9 +1844,10 @@
       sortBar('fault', FAULTC, list.length) + toolbar + '<div id="faultBody" style="display:flex;gap:14px;align-items:stretch;min-width:0;overflow:hidden"><div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0"><div class="tscroll" id="faultTscroll" style="flex:1;min-height:0;max-height:none"><table class="tbl tbl-fixed"><thead><tr><th class="cw3"></th>' + thS('fault', 'no', '접수번호', 'cw8') + thS('fault', 'created', '접수시간', 'cw7') + '<th class="cw5">회사</th>' + thS('fault', 'org', '소속', 'cw8') + '<th class="cw6">요청자</th><th class="cw5">직책</th><th class="cw7">장애유형(대)</th><th class="cw7">장애유형(소)</th><th class="cw15">접수내용</th><th class="cw15">처리내용</th><th class="cw6">담당자</th>' + thS('fault', 'status', '상태', 'cw8') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' + pagerHtml + '</div><div style="width:260px;flex:none;min-width:0;overflow:auto">' + side + '</div></div>';
     if (partial && $('#faultListWrap')) { $('#faultListWrap').innerHTML = listWrapHtml; }
     else {
-      shell('fault', '<div class="row" style="align-items:center;gap:8px;margin-bottom:2px"><h1 style="margin:0">장애 처리</h1><a class="btn sm pri wonly" href="#/fault/new" style="border-radius:14px;padding:4px 12px;font-size:11px">+ 장애 접수</a><div class="grow"></div><input type="text" id="fltq" placeholder="통합 검색 (접수번호·사용자·회사·소속·분류·담당자·내용 등 모든 항목)" style="width:330px" value="' + esc(FAULTV.q) + '"></div>' + '<div id="faultListWrap">' + listWrapHtml + '</div>');   // v1.9.74: 자산 관리와 동일한 통합 검색 입력창 추가
+      shell('fault', '<div class="row" style="align-items:center;gap:8px;margin-bottom:2px"><h1 style="margin:0">장애 처리</h1><button class="btn sm pri wonly" id="faultNewBtn" type="button" style="border-radius:14px;padding:4px 12px;font-size:11px">+ 장애 접수</button><input type="text" id="fltq" placeholder="통합 검색 (접수번호·사용자·회사·소속·분류·담당자·내용 등 모든 항목)" style="width:330px" value="' + esc(FAULTV.q) + '"><div class="grow"></div></div>' + '<div id="faultListWrap">' + listWrapHtml + '</div>');   // v1.9.74: 자산 관리와 동일한 통합 검색 입력창 추가 / v1.9.75(목업 반영): 검색창 위치를 버튼 바로 뒤로 수정, "+ 장애 접수"를 페이지 이동 대신 팝업으로 열리도록 버튼으로 변경
     }
     var fltq = $('#fltq'); if (fltq) fltq.oninput = function () { FAULTV.q = fltq.value; FAULTV.page = 1; pageFault(arg, true); };   // v1.9.74: 입력칸은 다시 그리지 않고 목록만 갱신(한글 조합 유지) — 자산 관리 검색과 동일한 패턴
+    var fnb = $('#faultNewBtn'); if (fnb) fnb.onclick = function () { faultRegisterModal(function () { pageFault(arg); }); };   // v1.9.75(목업 반영): 페이지 이동 대신 팝업(모달)로 접수 등록
     fitColumnH('#faultBody', 20);
     var __ft = $('#faultTscroll'); if (__ft) __ft.scrollTop = prevScrollTop;   // v1.9.68
     bindSort('fault', function () { pageFault(arg); });
@@ -1914,10 +1920,11 @@
       var matches = v ? (S.employees || []).filter(function (e2) { return (e2.name || '').toLowerCase().indexOf(v.toLowerCase()) >= 0; }) : [];
       renderList(unameList, matches);
     };
+    window.__empComboPfx = window.__empComboPfx || ['fn_', 'fe_']; if (window.__empComboPfx.indexOf(p) < 0) window.__empComboPfx.push(p);   // v1.9.75: 폐기/교체/신규 접수 모달 등 다른 prefix도 함께 등록되도록 고정 배열 대신 동적 레지스트리로 변경
     if (!window.__faultEmpClrBound) {
       window.__faultEmpClrBound = 1;
       document.addEventListener('click', function (e) {
-        ['fn_', 'fe_'].forEach(function (pp) {
+        window.__empComboPfx.forEach(function (pp) {
           var ub = document.getElementById(pp + 'uidcombo'), ul = document.getElementById(pp + 'uidlist');
           if (ub && ul && !ub.contains(e.target)) ul.style.display = 'none';
           var nb = document.getElementById(pp + 'unamecombo'), nl = document.getElementById(pp + 'unamelist');
@@ -1937,10 +1944,11 @@
     }
     inp.oninput = function () { render(this.value.trim()); };
     inp.onfocus = function () { render(this.value.trim()); };
+    window.__deptComboPfx = window.__deptComboPfx || ['fn_', 'fe_']; if (window.__deptComboPfx.indexOf(p) < 0) window.__deptComboPfx.push(p);   // v1.9.75: 동적 레지스트리로 변경(폐기/교체/신규 모달 공용)
     if (!window.__faultDeptClrBound) {
       window.__faultDeptClrBound = 1;
       document.addEventListener('click', function (e) {
-        ['fn_', 'fe_'].forEach(function (pp) {
+        window.__deptComboPfx.forEach(function (pp) {
           var box = document.getElementById(pp + 'deptcombo'), l = document.getElementById(pp + 'deptlist');
           if (box && l && !box.contains(e.target)) l.style.display = 'none';
         });
@@ -1954,42 +1962,313 @@
     if (!has) { var o = document.createElement('option'); o.value = title; o.textContent = title; sel.insertBefore(o, sel.firstChild); }
     sel.value = title;
   }
-  function pageFaultNew() {   // Frame 74(v1.9.49) → v1.9.70: 사용자ID·사용자명·소속명 모두 검색형 콤보박스로 변경, 항목 순서 재배치, "처리 내용"(선택) 입력칸 추가 → v1.9.71(목업 반영): 처리 내용(선택) 입력칸 삭제, 담당자 지정 순서 고정 목록, 닫기 버튼 pill형 교체
-    if (isViewer()) { shell('fault', '<div class="row wrap"><a href="#/fault" class="note">‹ 장애 처리</a><h1>장애 접수 등록</h1></div><div class="note" style="margin-top:8px">조회 전용 계정은 장애를 접수할 수 없습니다.</div>'); return; }
+  // ========== v1.9.75: 폐기/교체/신규 신청 (itmgr.aplusga.com 이관, 공용 모듈) ==========
+  // 공용 테이블 requests(req_type: 'dispose'|'replace'|'new') 사용 — 장애 처리(fault_tickets)는 그대로 유지하고 건드리지 않음(3,830+건 실데이터 위험 회피)
+  // 접수번호 체계: 장애 A-(기존 유지) · 폐기 D- · 교체 R- · 신규 N- (신규 등록 건부터 적용, itmgr 이관 건은 원본 note_id 그대로 사용)
+  // 처리 단계: 장애 처리와 동일하게 "상태 변경" 단일 단계로 단순화(처리→승인 2단계 미채택)
+  var REQ_TYPES = {
+    dispose: { code: 'D', label: '폐기 신청', route: 'dispose', hasTarget: true, hasNewAsset: false, newLabel: null, reasons: ['노후화(내용연수 경과)', '고장(수리 불가)', '분실/도난', '기타'] },
+    replace: { code: 'R', label: '교체 신청', route: 'replace', hasTarget: true, hasNewAsset: true, newLabel: '신규 배정 자산', reasons: ['고장(수리 불가)', '성능 부족', '파손', '기타'] },
+    new: { code: 'N', label: '신규 신청', route: 'newreq', hasTarget: false, hasNewAsset: true, newLabel: '배정 자산', reasons: ['신규 입사', '추가 지급', '부서 증원', '기타'] }
+  };
+  var REQ_ROUTE2TYPE = { dispose: 'dispose', replace: 'replace', newreq: 'new' };
+  var REQV = { dispose: { page: 1, tab: null, q: '' }, replace: { page: 1, tab: null, q: '' }, new: { page: 1, tab: null, q: '' } };
+  var REQ_SEL = { dispose: {}, replace: {}, new: {} };
+  var REQ_PS = 50;
+  function reqSearchFields(x) { return [x.req_no, x.user_name, x.company, orgDisp(x.org), x.title, x.contact, x.target_asset_no, x.new_asset_no, x.reason, x.detail, x.assignee, x.resolve_note]; }
+  function reqSearchHas(x, qLow) { return reqSearchFields(x).some(function (v) { return v && String(v).toLowerCase().indexOf(qLow) >= 0; }); }
+  var REQC = {
+    no: { f: function (x) { return x.req_no; }, t: 's', l: '접수번호' }, created: { f: function (x) { return x.created_at; }, t: 'd', l: '접수 시각' },
+    org: { f: function (x) { return x.org; }, t: 's', l: '소속' },
+    status: { f: function (x) { return { pending: 0, progress: 1, done: 2, rejected: 3 }[x.status]; }, t: 'n', l: '상태' }
+  };
+  async function dbRequestCreate(type, data) {
+    needWrite();
+    var rt = REQ_TYPES[type];
+    var row = { req_type: type, org: data.org || null, user_name: data.user_name || null, emp_no: data.emp_no || null, company: data.company || null, title: data.title || null, contact: data.contact || null, target_asset_no: data.target_asset_no || null, reason: data.reason || null, detail: data.detail || null, due_date: data.due_date || null, status: 'pending', assignee: data.assignee || null, new_asset_no: null, resolve_note: null };
+    if (!DEMO) { var r = await sb.from('requests').insert(row).select().single(); if (r.error) throw r.error; row = r.data; S.requests.unshift(row); }
+    else { row.id = type + Date.now(); row.req_no = rt.code + '-' + ymd(new Date()).replace(/-/g, '') + '-' + ('00' + ((S.requests || []).filter(function (x) { return x.req_type === type; }).length + 1)).slice(-3); row.created_at = new Date().toISOString(); S.requests = S.requests || []; S.requests.unshift(row); }
+    await auditPost({ action: 'create', target: rt.label + (row.req_no ? ' (' + row.req_no + ')' : ''), summary: rt.label + ' · ' + (data.reason || '') + (data.target_asset_no ? ' · 대상자산 ' + data.target_asset_no : '') + ' · ' + (data.detail || ''), detail: { via: rt.label + ' · 접수 등록' } });
+    return row;
+  }
+  async function dbRequest(type, id, patch) {
+    needWrite();
+    var rt = REQ_TYPES[type];
+    var x = S.requests.filter(function (q) { return q.id === id; })[0] || {}, SL = { pending: '접수대기', progress: '진행중', done: '완료', rejected: '반려' }, sch = [];
+    if (patch.status && patch.status !== x.status) sch.push({ k: '상태', from: SL[x.status] || '없음', to: SL[patch.status] });
+    if (patch.assignee !== undefined && (patch.assignee || '') !== (x.assignee || '')) sch.push({ k: '담당자', from: x.assignee || '없음', to: patch.assignee || '없음' });
+    if (patch.new_asset_no !== undefined && (patch.new_asset_no || '') !== (x.new_asset_no || '')) sch.push({ k: rt.newLabel || '신규 배정 자산', from: x.new_asset_no || '없음', to: patch.new_asset_no || '없음' });
+    if (patch.resolve_note !== undefined && (patch.resolve_note || '') !== (x.resolve_note || '')) sch.push({ k: '처리 내용', from: x.resolve_note || '없음', to: patch.resolve_note || '없음' });
+    var audAction = patch.status && patch.status !== x.status ? 'change' : 'update';
+    var audTarget = rt.label + ' ' + (x.req_no || '') + (x.target_asset_no ? ' (자산 ' + x.target_asset_no + ')' : '');
+    var audSummary = rt.label + ' ' + (x.req_no || '') + ' ' + (sch.length ? chgText(sch) : '수정');
+    patch.updated_at = new Date().toISOString();
+    if (patch.status === 'done' || patch.status === 'rejected') patch.completed_at = new Date().toISOString();
+    if (!DEMO) { var r = await sb.from('requests').update(patch).eq('id', id); if (r.error) throw r.error; }
+    var cur = S.requests.filter(function (q) { return q.id === id; })[0]; if (cur) Object.assign(cur, patch);
+    // 완료 처리 시 "신규 배정 자산"의 자산 이력에 자동 기록(①에서 확정한 구조화된 필드 방식)
+    if (patch.status === 'done' && patch.new_asset_no) {
+      try { await auditPost({ action: 'change', target: '자산 ' + patch.new_asset_no, summary: '자산 ' + patch.new_asset_no + ' — ' + rt.label + ' 완료로 배정됨 (' + (x.req_no || '') + ')', detail: { via: rt.label + ' 완료 처리', changes: [{ k: '배정', from: '없음', to: rt.label + ' 완료(' + (x.req_no || '') + ')' }] } }); } catch (e) { }
+    }
+    await auditPost({ action: audAction, target: audTarget, summary: audSummary, detail: { changes: sch } });
+  }
+  async function dbRequestDeleteMany(type, list, reason) {
+    needWrite();
+    var rt = REQ_TYPES[type];
+    var ids = list.map(function (x) { return x.id; }), n = ids.length;
+    if (!DEMO) { var CH = 150; for (var i = 0; i < ids.length; i += CH) { var r = await sb.from('requests').delete().in('id', ids.slice(i, i + CH)); if (r.error) throw r.error; } }
+    var set = {}; ids.forEach(function (x) { set[x] = 1; });
+    S.requests = S.requests.filter(function (x) { return !set[x.id]; });
+    await auditPost({ action: 'delete', target: rt.label + ' (' + n.toLocaleString() + '건)', summary: rt.label + ' ' + n.toLocaleString() + '건 삭제 · ' + list.map(function (x) { return x.req_no; }).slice(0, 3).join(', ') + (n > 3 ? ' 외' : ''), reason: reason, detail: { via: rt.label + ' · 목록 삭제' } });
+  }
+  // 대상/배정 자산 검색형 콤보박스 — "대상 자산" 검색창처럼 실제 자산을 골라 자동 정보 표시(①에서 확정한 구조화된 필드 방식)
+  function reqAssetComboHtml(p, label, placeholder) {
+    return '<div class="kv"><div class="k">' + esc(label) + '</div><div class="v"><div class="combo" id="' + p + 'assetcombo" style="width:100%"><input type="text" id="' + p + 'asset" placeholder="' + esc(placeholder) + '" autocomplete="off" style="width:100%"><div class="combolist" id="' + p + 'assetlist" style="display:none"></div></div><div id="' + p + 'asset_hint"></div></div></div>';
+  }
+  function bindReqAssetCombo(p) {
+    var inp = $('#' + p + 'asset'), list = $('#' + p + 'assetlist'); if (!inp) return;
+    function applyAsset(a) {
+      var h = $('#' + p + 'asset_hint');
+      if (h) h.innerHTML = '<div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:7px 12px;margin-top:6px;font-size:12px;color:#1E40AF;line-height:1.7">✓ 분류: ' + esc(a.category || '—') + ' · 제조사/모델: ' + esc(((a.manufacturer || '') + ' ' + (a.model || '')).trim() || '—') + ' · 현재 사용자: ' + esc(a.user_name ? (a.user_name + (a.dept ? ' (' + a.dept + ')' : '')) : '(배정 없음)') + '</div>';
+    }
+    function render(q) {
+      var m = q ? (S.assets || []).filter(function (a) { return [a.asset_no, a.model, a.manufacturer, a.user_name].some(function (v) { return (v || '').toLowerCase().indexOf(q.toLowerCase()) >= 0; }); }) : [];
+      if (!m.length) { list.style.display = 'none'; return; }
+      list.innerHTML = m.slice(0, 50).map(function (a) { return '<div data-k="' + esc(a.asset_no) + '">' + esc(a.asset_no) + ' <span class="note">(' + esc(a.category || '') + ' · ' + esc(((a.manufacturer || '') + ' ' + (a.model || '')).trim()) + (a.user_name ? ' · ' + a.user_name : ' · 재고') + ')</span></div>'; }).join('') + '<div class="cnt">' + m.length.toLocaleString() + '개 일치' + (m.length > 50 ? ' (상위 50개만 표시)' : '') + '</div>';
+      list.style.display = 'block';
+      $$('div[data-k]', list).forEach(function (d) { d.onclick = function () { var a = (S.assets || []).filter(function (x) { return x.asset_no === d.getAttribute('data-k'); })[0]; list.style.display = 'none'; if (a) { inp.value = a.asset_no; applyAsset(a); } }; });
+    }
+    inp.oninput = function () { render(this.value.trim()); };
+    inp.onfocus = function () { render(this.value.trim()); };
+    window.__assetComboPfx = window.__assetComboPfx || []; if (window.__assetComboPfx.indexOf(p) < 0) window.__assetComboPfx.push(p);
+    if (!window.__reqAssetClrBound) {
+      window.__reqAssetClrBound = 1;
+      document.addEventListener('click', function (e) {
+        window.__assetComboPfx.forEach(function (pp) { var box = document.getElementById(pp + 'assetcombo'), l = document.getElementById(pp + 'assetlist'); if (box && l && !box.contains(e.target)) l.style.display = 'none'; });
+      });
+    }
+    var a0 = (S.assets || []).filter(function (x) { return x.asset_no === inp.value; })[0]; if (a0) applyAsset(a0);
+  }
+  function reqInfoGrid(type, x) {
+    var rt = REQ_TYPES[type];
+    return '<div class="fig">' +
+      '<div class="figrow"><span class="k">접수번호</span><span class="v mono">' + esc(x.req_no || '—') + '</span></div>' +
+      '<div class="figrow"><span class="k">접수일시</span><span class="v">' + esc((ymd(x.created_at) + ' ' + hm(x.created_at)).trim() || '—') + '</span></div>' +
+      '<div class="figrow"><span class="k">회사</span><span class="v">' + esc(x.company || '—') + '</span></div>' +
+      '<div class="figrow"><span class="k">소속</span><span class="v">' + esc(orgDisp(x.org) || '—') + '</span></div>' +
+      '<div class="figrow"><span class="k">요청자</span><span class="v">' + esc(x.user_name || '—') + '</span></div>' +
+      '<div class="figrow"><span class="k">직책</span><span class="v">' + esc(x.title || '—') + '</span></div>' +
+      '<div class="figrow"><span class="k">연락처</span><span class="v">' + esc(x.contact || '—') + '</span></div>' +
+      (rt.hasTarget ? '<div class="figrow"><span class="k">대상 자산</span><span class="v">' + (x.target_asset_no ? '<a href="#/asset/' + encodeURIComponent(x.target_asset_no) + '">' + esc(x.target_asset_no) + '</a>' : '—') + '</span></div>' : '') +
+      '<div class="figrow"><span class="k">사유</span><span class="v">' + esc(x.reason || '—') + '</span></div>' +
+      '<div class="figrow"><span class="k">희망일</span><span class="v">' + esc(x.due_date || '—') + '</span></div>' +
+      (x.new_asset_no ? '<div class="figrow"><span class="k">' + esc(rt.newLabel || '배정 자산') + '</span><span class="v"><a href="#/asset/' + encodeURIComponent(x.new_asset_no) + '">' + esc(x.new_asset_no) + '</a></span></div>' : '') +
+      '<div class="fignote" style="background:#F8F9FB"><div class="k" style="color:#8a8f98">접수 내용</div><div class="v" style="color:#1a1a1a">' + esc(x.detail || '—') + '</div></div>' +
+      '<div class="fignote" style="margin-top:8px"><div class="k">처리 내용</div><div class="v">' + esc(x.resolve_note || '—') + '</div></div>' +
+      '</div>';
+  }
+  function requestRegisterModal(type, onDone) {
+    if (isViewer()) { toast('조회 전용 계정은 접수할 수 없습니다.'); return; }
+    var rt = REQ_TYPES[type], deptOpts = assetDeptList(), p = 'rg' + rt.code + '_';
+    var m = openModal('<div class="mh"><b>' + esc(rt.label) + ' 등록</b><button class="mx" type="button">✕</button></div>' +
+      faultEmpComboHtml(p) +
+      '<div class="kv"><div class="k">회사</div><div class="v"><select id="' + p + 'company" style="width:100%"><option value="" selected disabled>회사를 선택하세요</option>' + CO.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></div></div>' +
+      faultDeptComboHtml(p, '소속 전체 (입력해서 검색)') +
+      '<div class="kv"><div class="k">직책</div><div class="v"><select id="' + p + 'title" style="width:100%"><option value="">(선택 안 함)</option>' + FAULT_TITLE_OPTS.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="kv"><div class="k">연락처</div><div class="v"><input type="text" id="' + p + 'contact" placeholder="010-xxxx-xxxx" style="width:100%"></div></div>' +
+      (rt.hasTarget ? reqAssetComboHtml(p + 'tgt_', '대상 자산', '관리번호·모델명·사용자로 검색') : '') +
+      '<div class="kv"><div class="k">사유</div><div class="v"><select id="' + p + 'reason" style="width:100%"><option value="" selected disabled>사유를 선택하세요</option>' + rt.reasons.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="kv"><div class="k">희망일</div><div class="v"><input type="date" id="' + p + 'due" value="' + esc(ymd(new Date())) + '" style="width:100%"></div></div>' +
+      '<div class="kv"><div class="k">담당자 <span style="color:#c42b1c">*</span></div><div class="v"><select id="' + p + 'assignee" style="width:100%"><option value="" selected disabled>담당자를 선택하세요</option>' + FAULT_ASSIGNEE_LIST.map(function (a) { return '<option value="' + esc(a.name) + '">' + esc(FAULT_ASSIGNEE_DEPT + ' ' + a.name + ' ' + a.title) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="kv"><div class="k">접수 내용</div><div class="v"><textarea id="' + p + 'detail" rows="3" placeholder="상세 내용을 입력하세요" style="width:100%;box-sizing:border-box"></textarea></div></div>' +
+      '<div class="mf" style="justify-content:flex-end;gap:10px"><button class="btn pri pill" id="' + p + 'save" type="button">접수 등록</button><button class="btn pill red" id="' + p + 'close" type="button">닫기</button></div>', 560);
+    bindFaultEmpCombo(p);
+    bindFaultDeptCombo(p, deptOpts);
+    if (rt.hasTarget) bindReqAssetCombo(p + 'tgt_');
+    $(('#' + p + 'close'), m.d).onclick = m.close;
+    $('#' + p + 'save', m.d).onclick = async function () {
+      var detail = $('#' + p + 'detail', m.d).value.trim();
+      if (!detail) { toast('접수 내용을 입력하세요.'); $('#' + p + 'detail', m.d).focus(); return; }
+      var assignee = $('#' + p + 'assignee', m.d).value;
+      if (!assignee) { toast('담당자를 선택하세요.'); $('#' + p + 'assignee', m.d).focus(); return; }
+      var reason = $('#' + p + 'reason', m.d).value;
+      if (!reason) { toast('사유를 선택하세요.'); $('#' + p + 'reason', m.d).focus(); return; }
+      var tgt = rt.hasTarget ? $('#' + p + 'tgt_asset', m.d).value.trim() : '';
+      if (rt.hasTarget && !tgt) { toast('대상 자산을 선택하세요.'); $('#' + p + 'tgt_asset', m.d).focus(); return; }
+      try {
+        var row = await dbRequestCreate(type, {
+          emp_no: $('#' + p + 'uid', m.d).value.trim() || null, user_name: $('#' + p + 'uname', m.d).value.trim(), org: $('#' + p + 'dept', m.d).value.trim(),
+          company: $('#' + p + 'company', m.d).value || null, title: $('#' + p + 'title', m.d).value || null, contact: $('#' + p + 'contact', m.d).value.trim() || null,
+          target_asset_no: tgt || null, reason: reason, due_date: $('#' + p + 'due', m.d).value || null, assignee: assignee, detail: detail
+        });
+        toast('접수했습니다. (' + (row.req_no || '') + ')'); m.close(); if (onDone) onDone();
+      } catch (er) { fail(er); }
+    };
+  }
+  function requestStatusModal(type, x, onDone) {
+    var rt = REQ_TYPES[type], p = 'rs' + rt.code + '_';
+    var sel = (x.status === 'rejected') ? 'pending' : x.status;
+    var chips = ['pending', 'progress', 'done'];
+    function chipHtml() {
+      return chips.map(function (st, i) {
+        var on = st === sel;
+        return '<span class="fchip" data-st="' + st + '" style="cursor:pointer;border-radius:9px;padding:4px 12px;font-size:11.5px;' + (on ? 'background:#2563EB;color:#fff' : 'background:#f1f3f6;color:#5c6372') + '">' + FAULT_ST[st][0] + '</span>' + (i < chips.length - 1 ? '<span class="note" style="align-self:center">→</span>' : '');
+      }).join('');
+    }
+    var m = openModal('<div class="mh"><b>' + esc(rt.label) + ' — 상태 변경</b><button class="mx" type="button">✕</button></div>' +
+      reqInfoGrid(type, x) +
+      '<div id="' + p + 'chips" style="display:flex;gap:6px;margin-bottom:14px;align-items:center">' + chipHtml() + '</div>' +
+      '<div class="ms">담당자</div><select id="' + p + 'assignee" style="width:100%;box-sizing:border-box"><option value="">(선택 안 함)</option>' + FAULT_ASSIGNEE_LIST.map(function (a) { return '<option value="' + esc(a.name) + '"' + (x.assignee === a.name ? ' selected' : '') + '>' + esc(FAULT_ASSIGNEE_DEPT + ' ' + a.name + ' ' + a.title) + '</option>'; }).join('') + '</select>' +
+      (rt.hasNewAsset ? reqAssetComboHtml(p + 'na_', rt.newLabel, '완료 시 배정할 자산을 검색') : '') +
+      '<div class="ms" style="margin-top:10px">처리 내용</div><textarea id="' + p + 'note" rows="5" style="width:100%;box-sizing:border-box;font-size:13px" placeholder="처리 메모 (완료 시 필수)">' + esc(x.resolve_note || '') + '</textarea>' +
+      '<div class="mf"><a href="#" id="' + p + 'reject" class="note" style="color:#c42b1c;margin-right:auto">반려 처리</a><button class="btn" id="' + p + 'cancel" type="button">취소</button><button class="btn pri" id="' + p + 'save" type="button">저장</button></div>', 480);
+    if (rt.hasNewAsset) { bindReqAssetCombo(p + 'na_'); if (x.new_asset_no) { var nf = $('#' + p + 'na_asset', m.d); if (nf) nf.value = x.new_asset_no; } }
+    function rewire() { $$('.fchip', m.d).forEach(function (c) { c.onclick = function () { sel = c.dataset.st; $('#' + p + 'chips', m.d).innerHTML = chipHtml(); rewire(); }; }); }
+    rewire();
+    $('#' + p + 'cancel', m.d).onclick = m.close;
+    $('#' + p + 'reject', m.d).onclick = async function (e) {
+      e.preventDefault();
+      var note = $('#' + p + 'note', m.d).value.trim();
+      if (!note) { toast('반려 사유를 처리 내용에 입력하세요.'); $('#' + p + 'note', m.d).focus(); return; }
+      try { await dbRequest(type, x.id, { status: 'rejected', assignee: $('#' + p + 'assignee', m.d).value.trim() || null, resolve_note: note }); toast('반려 처리했습니다.'); m.close(); onDone(); } catch (er) { fail(er); }
+    };
+    $('#' + p + 'save', m.d).onclick = async function () {
+      var note = $('#' + p + 'note', m.d).value.trim();
+      if (sel === 'done' && !note) { toast('완료 처리는 처리 내용을 입력하세요.'); $('#' + p + 'note', m.d).focus(); return; }
+      var newAsset = rt.hasNewAsset ? ($('#' + p + 'na_asset', m.d) || {}).value : '';
+      if (sel === 'done' && rt.hasNewAsset && !newAsset) { toast('완료 처리는 "' + rt.newLabel + '"을(를) 선택하세요.'); return; }
+      try { await dbRequest(type, x.id, { status: sel, assignee: $('#' + p + 'assignee', m.d).value.trim() || null, resolve_note: note || null, new_asset_no: rt.hasNewAsset ? (newAsset.trim() || null) : undefined }); toast('저장했습니다.'); m.close(); onDone(); } catch (er) { fail(er); }
+    };
+  }
+  function pageRequest(type, arg, partial) {
+    var rt = REQ_TYPES[type], V = REQV[type], SEL = REQ_SEL[type];
+    var prevScrollTop = ($('#req' + rt.code + 'Tscroll') || {}).scrollTop || 0;
+    var f = (arg || '').split('/'), sel = f[1] || '';
+    var qLow = V.q.trim().toLowerCase();
+    var all = (S.requests || []).filter(function (x) { return x.req_type === type; });
+    var base = qLow ? all.filter(function (x) { return reqSearchHas(x, qLow); }) : all;
+    var pendL = base.filter(function (x) { return x.status === 'pending'; }), progL = base.filter(function (x) { return x.status === 'progress'; }), doneL = base.filter(function (x) { return x.status === 'done'; });
+    var todayL = base.filter(function (x) { return dayDiff(x.created_at) <= 0; }), today = todayL.length;
+    var pend = pendL.length, prog = progL.length;
+    var TABS = ['pending', 'progress', 'done', 'today', 'all'];
+    var tab = TABS.indexOf(f[0]) >= 0 ? f[0] : (pend ? 'pending' : prog ? 'progress' : base.length ? 'all' : 'pending');
+    var list = sortRows(tab === 'pending' ? pendL : tab === 'progress' ? progL : tab === 'done' ? doneL : tab === 'today' ? todayL : base, type, REQC);
+    var cur = all.filter(function (x) { return x.id === sel; })[0] || list[0] || null;
+    if (cur && list.indexOf(cur) < 0) cur = list[0] || null;
+    if (V.tab !== tab) { V.page = 1; V.tab = tab; }
+    var pages = Math.max(1, Math.ceil(list.length / REQ_PS)); if (V.page > pages) V.page = pages;
+    var pageRows = list.slice((V.page - 1) * REQ_PS, V.page * REQ_PS);
+    function tabA(id, t, n) { return '<a href="#/' + rt.route + '/' + id + '" class="' + (tab === id ? 'on' : '') + '">' + t + '<span class="c">' + n + '</span></a>'; }
+    function kc(id, cls, t, n) { return '<a class="kpi go ' + cls + (tab === id ? ' on' : '') + '" href="#/' + rt.route + '/' + id + '" title="누르면 ' + t + ' 목록으로 이동"><div class="t">' + t + '<span class="go-a">›</span></div><div class="n">' + n + '</div></a>'; }
+    var kpi = '<div class="kpis">' + kc('pending', 'warn', '접수', pend) + kc('progress', '', '진행중', prog) + kc('done', 'ok', '완료', doneL.length) + kc('today', '', '오늘 접수', today) + '</div>';
+    var selN = list.filter(function (x) { return SEL[x.id]; }).length;
+    var toolbar = '<div class="row" style="align-items:center;margin:6px 0;gap:10px;flex-wrap:wrap"><label style="font-size:11.5px;color:#5c5c5c"><input type="checkbox" id="req' + rt.code + 'SelAll"' + (list.length && selN === list.length ? ' checked' : '') + '> 전체 선택</label><span class="grow"></span>' +
+      '<button class="btn sm dng" id="req' + rt.code + 'SelDel" type="button"' + (selN ? '' : ' disabled') + '>선택 삭제 (' + selN + ')</button>' +
+      '<button class="btn sm" id="req' + rt.code + 'AllDel" type="button"' + (list.length ? '' : ' disabled') + '>전체 삭제</button></div>';
+    function rcell(v) { v = v || ''; return qLow && String(v).toLowerCase().indexOf(qLow) >= 0 ? hl(v, qLow) : esc(v || '—'); }
+    var rows = pageRows.map(function (x) {
+      var st = FAULT_ST[x.status] || FAULT_ST.pending;
+      return '<tr class="' + (cur && cur.id === x.id ? 'sel' : '') + '" data-id="' + esc(x.id) + '"><td style="cursor:default" onclick="event.stopPropagation()"><input type="checkbox" class="req' + rt.code + 'Chk" data-id="' + esc(x.id) + '"' + (SEL[x.id] ? ' checked' : '') + '></td>' +
+        '<td class="mono" style="cursor:pointer">' + rcell(x.req_no) + '</td><td style="cursor:pointer">' + esc(ymd(x.created_at).slice(5) + ' ' + hm(x.created_at)) + '</td>' +
+        '<td style="cursor:pointer">' + esc(x.company || '—') + '</td><td style="cursor:pointer">' + rcell(orgDisp(x.org)) + '</td>' +
+        '<td style="cursor:pointer">' + rcell(x.user_name) + '</td><td style="cursor:pointer">' + (rt.hasTarget ? rcell(x.target_asset_no) : '—') + '</td>' +
+        '<td style="cursor:pointer">' + esc(x.reason || '—') + '</td><td style="cursor:pointer">' + rcell(x.detail) + '</td>' +
+        '<td style="cursor:pointer">' + esc(x.assignee || '—') + '</td><td style="cursor:pointer">' + badge(st[0], st[1]) + '</td></tr>';
+    }).join('') || '<tr><td colspan="11" class="note" style="padding:20px;text-align:center">' + (qLow ? '검색 결과가 없습니다.' : '해당 ' + rt.label + ' 내역이 없습니다.') + '</td></tr>';
+    var side = '';
+    if (cur) {
+      var st2 = FAULT_ST[cur.status] || FAULT_ST.pending;
+      side = '<div class="card"><div class="row" style="align-items:center;margin-bottom:10px;gap:8px"><h3 class="mono" style="margin:0;font-size:13.5px">' + esc(cur.req_no) + '</h3><span class="grow"></span>' + badge(st2[0], st2[1]) + '</div>' +
+        reqInfoGrid(type, cur) +
+        (cur.assignee ? '<div style="margin-bottom:8px;font-size:12px;color:#5c5c5c">담당자 <span class="badge b-blue" style="margin-left:4px;font-weight:700">' + esc(faultAssigneeLabel(cur.assignee)) + '</span></div>' : '') +
+        '<div style="margin-top:4px"><button class="btn sm pri wonly" id="req' + rt.code + 'ChangeSt" type="button">상태 변경</button></div></div>';
+    }
+    var warn = S.requestsErr ? '<div class="note" style="color:#c42b1c;margin-bottom:8px">' + esc(rt.label) + ' 표를 읽지 못했습니다. db/update_v1.9.75.sql 을 SQL Editor에서 실행했는지 확인하세요.</div>' : '';
+    var pagerHtml = pagerN('req' + rt.code, V.page, pages, (list.length ? ((V.page - 1) * REQ_PS + 1) + '–' + Math.min(list.length, V.page * REQ_PS) : 0) + ' / ' + list.length.toLocaleString() + '건');
+    var allLabel = qLow ? ('전체 ' + base.length.toLocaleString() + ' (검색결과)') : '전체';
+    var listWrapHtml = warn + kpi +
+      '<div class="tabs">' + tabA('pending', '접수', pend) + tabA('progress', '진행중', prog) + tabA('done', '완료', doneL.length) + tabA('today', '오늘 접수', today) + tabA('all', allLabel, base.length) + '</div>' +
+      sortBar(type, REQC, list.length) + toolbar + '<div id="req' + rt.code + 'Body" style="display:flex;gap:14px;align-items:stretch;min-width:0;overflow:hidden"><div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0"><div class="tscroll" id="req' + rt.code + 'Tscroll" style="flex:1;min-height:0;max-height:none"><table class="tbl tbl-fixed"><thead><tr><th class="cw3"></th>' + thS(type, 'no', '접수번호', 'cw8') + thS(type, 'created', '접수시간', 'cw7') + '<th class="cw5">회사</th>' + thS(type, 'org', '소속', 'cw8') + '<th class="cw6">요청자</th><th class="cw8">대상 자산</th><th class="cw7">사유</th><th class="cw18">접수내용</th><th class="cw6">담당자</th>' + thS(type, 'status', '상태', 'cw8') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' + pagerHtml + '</div><div style="width:260px;flex:none;min-width:0;overflow:auto">' + side + '</div></div>';
+    if (partial && $('#req' + rt.code + 'ListWrap')) { $('#req' + rt.code + 'ListWrap').innerHTML = listWrapHtml; }
+    else {
+      shell(rt.route, '<div class="row" style="align-items:center;gap:8px;margin-bottom:2px"><h1 style="margin:0">' + esc(rt.label) + '</h1><button class="btn sm pri wonly" id="req' + rt.code + 'NewBtn" type="button" style="border-radius:14px;padding:4px 12px;font-size:11px">+ ' + esc(rt.label) + '</button><input type="text" id="req' + rt.code + 'q" placeholder="통합 검색 (접수번호·사용자·회사·소속·대상자산·사유·내용 등)" style="width:330px" value="' + esc(V.q) + '"><div class="grow"></div></div>' + '<div id="req' + rt.code + 'ListWrap">' + listWrapHtml + '</div>');
+    }
+    var rq = $('#req' + rt.code + 'q'); if (rq) rq.oninput = function () { V.q = rq.value; V.page = 1; pageRequest(type, arg, true); };
+    var rnb = $('#req' + rt.code + 'NewBtn'); if (rnb) rnb.onclick = function () { requestRegisterModal(type, function () { pageRequest(type, arg); }); };
+    fitColumnH('#req' + rt.code + 'Body', 20);
+    var __rt = $('#req' + rt.code + 'Tscroll'); if (__rt) __rt.scrollTop = prevScrollTop;
+    bindSort(type, function () { pageRequest(type, arg); });
+    bindPagerN('req' + rt.code, function () { return V.page; }, function (p) { V.page = p; }, pages, function () { pageRequest(type, arg); });
+    $$('tr[data-id]').forEach(function (tr) {
+      rowClick(tr, function () { location.hash = '#/' + rt.route + '/' + tab + '/' + tr.dataset.id; });
+      tr.ondblclick = function (e) { e.preventDefault(); var t = list.filter(function (q) { return q.id === tr.dataset.id; })[0]; if (t) requestStatusModal(type, t, function () { pageRequest(type, arg); }); };
+    });
+    function refreshToolbar() {
+      var sc = list.filter(function (x) { return SEL[x.id]; }).length;
+      var b = $('#req' + rt.code + 'SelDel'); if (b) { b.textContent = '선택 삭제 (' + sc + ')'; b.disabled = !sc; }
+      var sa = $('#req' + rt.code + 'SelAll'); if (sa) sa.checked = list.length > 0 && sc === list.length;
+    }
+    $$('.req' + rt.code + 'Chk').forEach(function (c) { c.onchange = function () { if (this.checked) SEL[this.dataset.id] = true; else delete SEL[this.dataset.id]; refreshToolbar(); }; });
+    var saAll = $('#req' + rt.code + 'SelAll'); if (saAll) saAll.onchange = function () {
+      var on = this.checked; list.forEach(function (x) { if (on) SEL[x.id] = true; else delete SEL[x.id]; });
+      $$('.req' + rt.code + 'Chk').forEach(function (c) { c.checked = on; }); refreshToolbar();
+    };
+    var selDel = $('#req' + rt.code + 'SelDel'); if (selDel) selDel.onclick = async function () {
+      var ss = list.filter(function (x) { return SEL[x.id]; }); if (!ss.length) return;
+      var rs = await askReason('선택한 ' + rt.label + ' ' + ss.length.toLocaleString() + '건 삭제', '선택한 ' + esc(rt.label) + ' <b>' + ss.length.toLocaleString() + '건</b>을 완전히 삭제합니다.<br><b>삭제하면 되돌릴 수 없습니다.</b>', ss.length.toLocaleString() + '건 삭제');
+      if (!rs) return;
+      try { await dbRequestDeleteMany(type, ss, rs); ss.forEach(function (x) { delete SEL[x.id]; }); toast('삭제했습니다. (' + ss.length.toLocaleString() + '건)'); location.hash = '#/' + rt.route + '/' + tab; } catch (er) { fail(er); }
+    };
+    var allDel = $('#req' + rt.code + 'AllDel'); if (allDel) allDel.onclick = async function () {
+      if (!list.length) return;
+      var tabLbl = { pending: '접수', progress: '진행중', done: '완료', today: '오늘 접수', all: '전체' }[tab] || tab;
+      var rs = await askReason('조회된 ' + list.length.toLocaleString() + '건 전체 삭제', '현재 "' + esc(tabLbl) + '" 탭에 보이는 ' + esc(rt.label) + ' <b>' + list.length.toLocaleString() + '건 전체</b>를 삭제합니다.<br><b>삭제하면 되돌릴 수 없습니다.</b>', list.length.toLocaleString() + '건 삭제');
+      if (!rs) return;
+      try { await dbRequestDeleteMany(type, list, rs); list.forEach(function (x) { delete SEL[x.id]; }); toast('삭제했습니다. (' + list.length.toLocaleString() + '건)'); location.hash = '#/' + rt.route + '/' + tab; } catch (er) { fail(er); }
+    };
+    if (!cur) return;
+    var cb = $('#req' + rt.code + 'ChangeSt'); if (cb) cb.onclick = function () { requestStatusModal(type, cur, function () { pageRequest(type, arg); }); };
+  }
+  // ========== /v1.9.75 폐기/교체/신규 신청 ==========
+  function pageFaultNew() {   // v1.9.75: 전체 페이지 대신 목록 위 팝업으로 열도록 변경 — 호환용으로 남겨두고 모달만 띄움
+    pageFault(''); faultRegisterModal(function () { pageFault(''); });
+  }
+  function faultRegisterModal(onDone) {   // Frame 74(v1.9.49) → v1.9.70 → v1.9.71 → v1.9.75(목업 반영): 전체 페이지 대신 "접수 수정"과 동일한 팝업(모달)로 변경
+    if (isViewer()) { toast('조회 전용 계정은 장애를 접수할 수 없습니다.'); return; }
     var majors = FAULT_CAT_MAJORS, deptOpts = assetDeptList();
-    shell('fault', '<div class="row wrap" style="align-items:center"><a href="#/fault" class="note">‹ 장애 처리</a><h1 style="flex:1">장애 접수 등록</h1></div>' +
-      '<div class="card" style="max-width:560px;margin-top:10px">' +
+    var m = openModal('<div class="mh"><b>장애 접수 등록</b><button class="mx" type="button">✕</button></div>' +
       faultEmpComboHtml('fn_') +
       '<div class="kv"><div class="k">회사</div><div class="v"><select id="fn_company" style="width:100%"><option value="" selected disabled>회사를 선택하세요</option>' + CO.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></div></div>' +
       faultDeptComboHtml('fn_', '소속 전체 (입력해서 검색)') +
       '<div class="kv"><div class="k">직책</div><div class="v"><select id="fn_title" style="width:100%"><option value="">(선택 안 함)</option>' + FAULT_TITLE_OPTS.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="kv"><div class="k">연락처</div><div class="v"><input type="text" id="fn_contact" placeholder="010-xxxx-xxxx" style="width:100%"></div></div>' +
-      '<div class="kv"><div class="k">분류(대)</div><div class="v"><select id="fn_major" style="width:100%">' + majors.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="kv"><div class="k">분류(대)</div><div class="v"><select id="fn_major" style="width:100%">' + majors.map(function (m2) { return '<option>' + esc(m2) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="kv"><div class="k">분류(소)</div><div class="v"><select id="fn_minor" style="width:100%"></select></div></div>' +
       '<div class="kv"><div class="k">희망일</div><div class="v"><input type="date" id="fn_due" value="' + esc(ymd(new Date())) + '" style="width:100%"></div></div>' +
-      '<div class="kv"><div class="k">담당자 <span style="color:#c42b1c">*</span></div><div class="v"><select id="fn_assignee" style="width:100%"><option value="" selected disabled>담당자를 선택하세요</option>' + FAULT_ASSIGNEE_LIST.map(function (a) { return '<option value="' + esc(a.name) + '">' + esc(FAULT_ASSIGNEE_DEPT + ' ' + a.name + ' ' + a.title) + '</option>'; }).join('') + '</select></div></div>' +   // v1.9.71(목업 반영): 지정 순서 고정 목록 + 안내 문구 삭제
+      '<div class="kv"><div class="k">담당자 <span style="color:#c42b1c">*</span></div><div class="v"><select id="fn_assignee" style="width:100%"><option value="" selected disabled>담당자를 선택하세요</option>' + FAULT_ASSIGNEE_LIST.map(function (a) { return '<option value="' + esc(a.name) + '">' + esc(FAULT_ASSIGNEE_DEPT + ' ' + a.name + ' ' + a.title) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="kv"><div class="k">접수 내용</div><div class="v"><textarea id="fn_detail" rows="3" placeholder="예 : PC 사용 도중 블루스크린 증상" style="width:100%;box-sizing:border-box"></textarea></div></div>' +
-      '<div style="margin-top:14px;display:flex;justify-content:flex-end;gap:10px"><button class="btn pri pill" id="fn_save" type="button">접수 등록</button><a href="#/fault" class="btn pill red">닫기</a></div></div>');   // v1.9.71(목업 반영): 처리 내용(선택) 입력칸 삭제, 닫기 버튼을 pill형 빨간색으로 교체 / v1.9.72: 접수 등록 버튼도 닫기와 동일한 alt형(.btn.pill) 크기로 통일(기존엔 접수 등록만 기본 크기로 남아 둘의 크기가 달랐던 점 수정)
+      '<div class="mf" style="justify-content:flex-end;gap:10px"><button class="btn pri pill" id="fn_save" type="button">접수 등록</button><button class="btn pill red" id="fn_close" type="button">닫기</button></div>', 560);
     bindFaultEmpCombo('fn_');
     bindFaultDeptCombo('fn_', deptOpts);
     function fillMinor() {
-      var sel = $('#fn_major'), minors = FAULT_CAT[sel.value] || [];
-      $('#fn_minor').innerHTML = minors.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('');
+      var sel = $('#fn_major', m.d), minors = FAULT_CAT[sel.value] || [];
+      $('#fn_minor', m.d).innerHTML = minors.map(function (m2) { return '<option>' + esc(m2) + '</option>'; }).join('');
     }
     fillMinor();
-    $('#fn_major').onchange = fillMinor;
-    $('#fn_save').onclick = async function () {
-      var detail = $('#fn_detail').value.trim();
-      if (!detail) { toast('접수 내용을 입력하세요.'); $('#fn_detail').focus(); return; }
-      var assignee = $('#fn_assignee').value;
-      if (!assignee) { toast('담당자를 선택하세요.'); $('#fn_assignee').focus(); return; }
+    $('#fn_major', m.d).onchange = fillMinor;
+    $('#fn_close', m.d).onclick = m.close;
+    $('#fn_save', m.d).onclick = async function () {
+      var detail = $('#fn_detail', m.d).value.trim();
+      if (!detail) { toast('접수 내용을 입력하세요.'); $('#fn_detail', m.d).focus(); return; }
+      var assignee = $('#fn_assignee', m.d).value;
+      if (!assignee) { toast('담당자를 선택하세요.'); $('#fn_assignee', m.d).focus(); return; }
       try {
         var row = await dbFaultCreate({
-          emp_no: $('#fn_uid').value.trim() || null, user_name: $('#fn_uname').value.trim(), org: $('#fn_dept').value.trim(),
-          company: $('#fn_company').value || null, title: $('#fn_title').value || null, contact: $('#fn_contact').value.trim() || null,
-          cat_major: $('#fn_major').value, cat_minor: $('#fn_minor').value, due_date: $('#fn_due').value || null, assignee: assignee, detail: detail
+          emp_no: $('#fn_uid', m.d).value.trim() || null, user_name: $('#fn_uname', m.d).value.trim(), org: $('#fn_dept', m.d).value.trim(),
+          company: $('#fn_company', m.d).value || null, title: $('#fn_title', m.d).value || null, contact: $('#fn_contact', m.d).value.trim() || null,
+          cat_major: $('#fn_major', m.d).value, cat_minor: $('#fn_minor', m.d).value, due_date: $('#fn_due', m.d).value || null, assignee: assignee, detail: detail
         });
-        toast('접수했습니다. (' + (row.ticket_no || '') + ')'); location.hash = '#/fault';
+        toast('접수했습니다. (' + (row.ticket_no || '') + ')'); m.close(); if (onDone) onDone();
       } catch (er) { fail(er); }
     };
   }
@@ -4383,6 +4662,7 @@
       else if (p === 'check') pageCheck(arg);
       else if (p === 'support') pageSupport(arg);
       else if (p === 'fault') { if (arg === 'new') pageFaultNew(); else pageFault(arg); }
+      else if (p === 'replace' || p === 'newreq' || p === 'dispose') { var rt = REQ_ROUTE2TYPE[p]; if (arg === 'new') { pageRequest(rt, ''); requestRegisterModal(rt, function () { pageRequest(rt, ''); }); } else pageRequest(rt, arg); }
       else if (p === 'employees') pageEmployees(arg);
       else if (p === 'admins') pageAdmins();
       else if (p === 'catalog') pageCatalog(arg);
@@ -5492,7 +5772,7 @@
   function xSheetGuide(wb) {
     var ws = wb.addWorksheet('사용안내', { views: [{ showGridLines: false }] });
     ws.getColumn(1).width = 3; ws.getColumn(2).width = 26; ws.getColumn(3).width = 96;
-    xTitle(ws, 'B2', 'IP 관리 시스템 v1.9.74', 20);
+    xTitle(ws, 'B2', 'IP 관리 시스템 v1.9.75', 20);
     xSub(ws, 'B3', '전국 사업본부·사업단 IP 통합 관리 · ' + ymd(new Date()) + ' 기준 데이터 (엑셀 내보내기 스냅샷)');
     var guide = [
       ['핵심 규칙', '입력은 관리자 웹의 [IP 관리] 메뉴에서만 합니다. 이 엑셀 파일은 내보낸 시점의 스냅샷이며, 여기서 고쳐도 시스템에는 반영되지 않습니다.'],
@@ -5504,7 +5784,7 @@
       ['자리배치도(이 파일 안에서만)', '자리_익성3·4·5층 시트는 내보낸 시점의 "자리" 값을 기준으로 자동 생성됩니다. 웹 화면에는 자리배치도가 없습니다.'],
       ['색 의미', '초록=정상 · 빨강=중복 · 노랑=확인 필요 · 주황=회수 예정 · 파랑=예약 · 회색=회의실/장비 · 연회색=공석/미기재'],
       ['조회 전용 계정', '뷰어(조회 전용) 권한은 IP의 3·4번째 자리가 가려진 상태로 내보내기됩니다.'],
-      ['버전 이력', 'v1.9.15 IP 관리 1차(요약/IP 대장/대역 현황, 점검 자동계산) · v1.9.16 2차(RPA PC 탭, 엑셀 내보내기 10개 시트 — 수식/드롭다운/조건서식/시트보호 없이 값만 제공) · v1.9.17 3차(요약 도넛 16개 확장, 대시보드 3칸, IP 대장 본부/부문 열, 대역 현황 접기/펼치기) · v1.9.18 일반 관리자 OTP 필수화, 요약 도넛 4열·대역 현황 3열, 로고 링크·본부/팀 표시 · v1.9.19 IP 대장 열을 팀/파트로 변경, 로그인 OTP 화면 정리 · v1.9.20 자산 관리·IP 대장·인사 정보·이력 관리·관리자 표 헤더 고정 · v1.9.21 IP 관리 용어를 인사 정보 기준(조직명·본부/부서)으로 통일 · v1.9.22 인사 정보 목록 열 순서 변경(본부/팀·조직명을 앞으로) · v1.9.23 IP 관리 소속 목록에서 속초사업단 숨김(데이터는 유지) · v1.9.24 IP 대장 검색 대상에 본부/부서·조직명 추가(버그 수정) · v1.9.25 IP 대장 필터에 조직명 검색형 콤보박스 추가 · v1.9.26 IP 대장 기본 정렬(소속→조직명) 적용, 조직명 콤보박스에 x 지우기 버튼·재포커스시 전체 목록 추가, 인사 정보·자산 관리에도 기본 정렬 적용 · v1.9.27 자산 관리에 소속 검색형 콤보박스 추가 · v1.9.28 자산 관리 열 순서 변경(회사·소속명·사용자명·직책을 앞으로), IP 관리 대역 현황에 "다음 추천 IP" 버튼 추가(클릭마다 다음 빈 IP로 순환) · v1.9.29 자산 관리 상단 "전체 삭제…" 버튼 제거(전체 선택 ▾ 안으로만), 대시보드 막대그래프 라벨을 막대 위로 올려 긴 조직명도 안 잘리게 개선 · v1.9.30 인사 정보(재적 인원·전체 인원) 목록을 "상위 300명 스크롤" 방식에서 자산 관리와 동일한 페이지네이션(20명씩, 이전/다음)으로 변경 · v1.9.31 인사 정보 검색줄·정렬줄 한 줄로 합치고 표 높이 전용 계산(한 화면에 모두 보이게), 상단 통합 검색을 자산·IP·인사 동시 검색 드롭다운으로 전면 개편 · v1.9.32 모바일 반응형 기준폭 조정 — 600px 이하만 좁은 화면 전용 레이아웃(가로탭·통합검색 숨김) 적용, 600~1100px(태블릿·폴드 펼침 등 중간 폭)는 사이드바·통합검색·그래프 그리드 등 PC와 동일한 레이아웃 사용 · v1.9.33 VPN 대역 핑 모니터링 추가 — IP 관리 요약 화면에 대역별 핑 상태 순환 카드(5개씩, 전환 주기 설정 가능), 대역 현황 화면에서 대역별 VPN 핑 대상 IP 지정, 장애 발생 시 텔레그램 단계별 알림(1차 즉시·2차 10분·3차 30분·이후 60분마다, 복구 시 1회) · v1.9.34 통합검색 결과(자산·IP·인사정보 개별 항목) 클릭 동작 변경 — 수정 화면으로 바로 이동하던 것을 해당 화면의 목록(검색어 자동 입력)으로 이동하도록 수정 · v1.9.35 IP 관리 대역 현황에 "전체 대역 자동 등록" 버튼 추가(미설정 숫자 대역에 192.168.&lt;대역&gt;.1을 일괄 등록, 기존 설정·특수 대역은 유지), 보안 설정에 "접속 범위"(내부 접속 전용 모드) 추가 — 등록한 공인 IP/대역에서만 로그인 허용, 자신의 접속 IP가 빠진 채 저장하면 한 번 더 확인 · v1.9.36 IP 관리 대역 현황에 "전체 소속 일괄 등록" 버튼 추가(19개 소속 전체를 순회하며 미설정 숫자 대역에 .1 IP 일괄 등록), VPN 대역 핑 모니터링 카드에 이전(◀)·일시정지/재생(■/▶)·다음(▶) 버튼 추가, 같은 카드의 대역 정렬을 소속 우선에서 대역 번호 오름차순으로 변경 · v1.9.37 대시보드 하단 "PC 수집 현황" 카드를 "소속별 등록 IP"·"VPN 대역 모니터링"(요약 탭과 동일한 순환 카드)로 교체, "VPN 대역 핑 모니터링" 카드명을 "VPN 대역 모니터링"으로 간소화, 전환 주기 입력이 줄바꿈되던 문제 수정 및 이전·일시정지/재생·다음 아이콘을 정사각 중앙정렬 SVG로 교체 · v1.9.38 VPN 대역 모니터링 카드의 페이지 점(dot) 표시 제거, 표를 고정 폭(소속이 길어도 카드 틀이 흔들리지 않도록)으로 변경, 이전·일시정지/재생·다음 아이콘을 좌우 대칭으로 다시 그려 중앙정렬 개선 · v1.9.39 "VPN 대역 모니터링"을 "VPN 모니터링"으로 명칭 축약, 카드 열 너비 재배분 및 "핑 대상 IP"→"대상 IP"로 한 줄 표시, 정상/장애(응답없음) 집계 알약 추가(장애 알약을 누르면 장애만 모아보기), 이전·일시정지/재생·다음 아이콘을 더 뚜렷하게 구별되도록 교체, 원격 지원 "원격 접속 열기"를 "원격 지원 실행"으로 변경하고 제목 옆에 상시 실행 버튼 추가, 원격 지원 목록에 체크박스·선택 삭제·전체 삭제 추가, 월별 자산 현황에 회사·부서 드롭다운 추가(선택 기준으로 수량·그래프·표 재계산), 기간별 자산 변동 필터 순서를 회사→부서→분류로 재배치하고 회사 드롭다운 신규 추가 · v1.9.40 "장애 처리" 기능 신설(db/update_v1.9.40.sql 실행 필요) — 접수 등록 화면, 접수대기/진행중/완료/반려 탭과 상태 변경 모달(담당자 지정·처리 내용), 체크박스 선택/전체 삭제, 대시보드에 KPI·알약 카드 추가, 보고서에 "장애 처리 현황"(기간·회사·부서·분류·상태 필터) 신설, 사이드바에 신규 메뉴 배치(현황 점검 아래·원격 지원 위) 및 실사·인사 정보 순서 교체, VPN 모니터링 카드를 제목·알약·이전/재생/다음·전환주기·적용 버튼까지 한 줄로 정리("갱신 n분 적용"), 대역 현황에 VPN 핑 대상 해제 버튼과 체크박스 선택 해제·전체 소속 일괄 해제 추가, 사이드바 디자인을 체크박스형 아이콘에서 메뉴별 라인아이콘 + 둥근 액티브 하이라이트로 개선 · v1.9.41 대시보드에서 "최근 활동" 카드 삭제, 카드 레이아웃을 1번째 줄 부서별 자산 수·소속별 등록 IP·보증 만료·교체 알림(표 형태 그대로) 3칸, 2번째 줄 VPN 모니터링·장애 처리 현황 2칸으로 재배치 · v1.9.42 대시보드 "회사별 자산" 카드 하단의 "회사를 누르면 바뀝니다 · 상세 보기" 문구를 제목 오른쪽으로 이동, 옆의 자산 유형·자산 상태 카드가 "회사별 자산" 카드 높이에 맞춰 늘어나며 생기던 빈 여백을 제거(세 카드 모두 내용물 높이만큼만 차지) · v1.9.43 대시보드 "회사별 자산"·"자산 유형"·"자산 상태" 3개 카드의 세로 높이를 완전히 동일하게 정렬(내용은 각 카드 안에서 세로 중앙 정렬), 카드 줄 순서를 VPN 모니터링·장애 처리 현황(위) → 부서별 자산 수·소속별 등록 IP·보증 만료 교체 알림(아래)으로 변경 · v1.9.44 IP 추가·수정 창의 "조직명"을 검색형 콤보박스로 변경(IP 대장 필터와 동일 방식), 자산 직접 등록의 "제조사"를 자산분류처럼 고르거나 직접 입력하는 방식으로 변경, "회사"를 필수 선택(빨간 *, "선택 안 함" 제거)으로 변경, 관리자 메뉴 아래 "기준정보 관리" 신설(자산분류·제조사 추가·이름변경·삭제, db/update_v1.9.44.sql 실행 필요), IP 관리에 "VPN 장비 현황" 탭 신설(대역 현황과 RPA PC 사이 — 제조사·장비명·펌웨어·공인IP·S/N·EOL 등 관리, 노션 내보내기 274건 최초 적재, 자동 동기화는 미연결) · v1.9.45 VPN 장비 현황 표 열 순서/구성 수정 — 맨 앞에 "번호"(행 순번) 열 추가, "IP 대역"을 끝자리 숫자가 아닌 "192.168.N" 전체 형태로 표시, "장비종류·EOL날짜·출처" 열 제거, "S/N"과 "비고" 순서 교체(S/N을 비고보다 앞으로) · v1.9.46 VPN 장비 현황 검색창 입력 시 포커스가 끊기던 버그 수정(목록 부분만 갱신), VPN 대역 데이터 오류 수정(172.x 대역 8건이 192.168.N으로 잘못 저장·표시되던 문제 — 원본대로 복구 + 대역을 전체 문자열로 저장), VPN 장비 수정 화면 필드 재배치(대역·본사/제조사명·장비명/공인IP·S/N/펌웨어Ver·EOL날짜 각 1:1, 장비종류 제거) 및 대역을 "192.168.5"처럼 전체 입력하도록 변경, 사이드바 메뉴 글씨 시인성 개선(비활성 메뉴 밝게, 선택 메뉴 그라데이션+좌측 강조바), "내 계정"에 비밀번호 변경 추가 및 초기화된 비밀번호로 로그인 시 변경 전까지 다른 화면 사용 차단, 기준정보 관리에 "모델명" 탭 신설(제조사별로 구분 관리, 탭 순서 제조사→자산분류→모델명)과 자산 직접 등록의 모델명을 제조사에 맞는 드롭다운 선택으로 변경(미등록 모델은 기준정보 관리로 안내), 보안 설정 "해외 접속 차단"을 서버 환경변수 대신 화면 토글 스위치로 변경(db/update_v1.9.46.sql 실행 필요) · v1.9.47 메인 관리자도 "보안 설정" 화면에서 본인 비밀번호 변경 가능하도록 카드 추가(지금까지는 일반 관리자만 가능), 조회 전용 계정에 "내 계정" 메뉴를 신설하되 비밀번호 입력칸 없이 "메인/일반 관리자에게 재설정 요청" 안내만 표시 · v1.9.48 VPN 장비 현황 "지금 동기화" 버튼을 노션 자동 동기화와 실제로 연결(db/update_v1.9.48.sql, notion-vpn-sync 함수 배포 및 Secrets에 NOTION_API_KEY 등록 필요) — 노션 → 이 시스템 단방향, 노션 행 고유 ID로 매칭(오인식 방지), 직접 수정한 항목은 덮어쓰지 않음, 노션에서 지워진 행은 자동 삭제 대신 건수만 표시, 목록 상단에 "마지막 동기화" 시각 표시 · v1.9.49 IP 관리(VPN 장비 현황·IP 대장) 목록에서 "(미배정)" 행을 연한 분홍 배경 + 빨간 글씨로 강조 표시, "장애 접수 등록" 화면 전면 재배치(db/update_v1.9.49.sql 실행 필요) — "사용자 ID"를 입력하면 인사 정보를 자동 조회해 사용자명·소속명·직책을 자동 입력(일치하면 읽기 전용, 불일치하면 소속명(검색형 콤보박스)·직책(드롭다운)·사용자명을 직접 입력), "회사" 드롭다운 추가(자동 입력 대상 아님 — 같은 사번이 회사를 겸하는 경우가 있어 항상 직접 선택), "요청자/연락처"를 "연락처"로 분리해 전화번호만 입력, "담당자"를 자유 입력에서 인사 정보상 전산지원파트 재직자를 고르는 필수 드롭다운으로 변경(미지정 옵션 삭제) · v1.9.50 "상태 변경" 모달에 접수 정보(접수번호·접수일시·사용자 ID·사용자명·소속명·회사·직책·연락처·희망일·분류·상세내용)를 항목별로 표시, "처리 내용" 입력칸을 3줄→6줄로 확대, 장애 접수 목록에서 행을 더블클릭하면 접수부터 지금까지의 상태 변경 이력을 시간순 타임라인으로 보여주는 "처리 이력" 창 추가(새 테이블 없이 기존 이력 관리 로그 재활용) · v1.9.51 "장애 처리" 상태 변경·담당자 지정·처리 내용이 이력 관리(감사 로그)에 전혀 기록되지 않던 버그 수정(v1.9.40부터 있던 문제 — fault_tickets 테이블이 자동 기록 대상 목록에 빠져 있었음) — 접수 등록 이력은 그대로 남아있었고, 이번 수정 이후의 상태 변경·담당자 지정·처리 내용 입력부터 "처리 이력"에 정상적으로 쌓입니다(수정 전에 있었던 상태 변경 기록은 복구되지 않습니다) · v1.9.52 "장애 처리 — 처리 이력"을 일반 관리자도 볼 수 있도록 권한 추가(db/update_v1.9.52.sql 실행 필요) — 지금까지 이력 관리(감사 로그)는 메인 관리자만 열람 가능해 일반 관리자는 "처리 이력"이 항상 빈 화면으로 보였는데, "장애 ..."로 시작하는 이력만 일반 관리자도 추가로 볼 수 있게 DB 권한을 좁게 허용(다른 이력·"이력 관리" 메뉴는 기존처럼 메인 관리자 전용 유지) · v1.9.53 "IP 추가/수정" 창 필드 재배치(목업 Frame 77) — 소속(건물명)·층을 한 줄 2칸으로, 대역·IP 입력·"빈 IP 추천" 버튼을 한 줄 3칸으로 묶음(동작은 동일, 위치만 이동) · v1.9.54 자산 직접 등록 화면 개선(목업 Frame 78) — "제조사"를 조직명과 같은 검색형 콤보박스로 변경(선택 후에도 입력칸 클릭·▾ 화살표로 전체 목록 다시 열림, 지금까지는 백스페이스로 지워야만 다시 열렸음), "모델명" 드롭다운에 기준정보 관리 등록 모델뿐 아니라 그 제조사로 이미 등록된 자산들의 실제 모델명도 "(기존 자산)" 표시로 함께 표시(버그 수정), "위치"를 자유 텍스트에서 기존 자산 위치 전체를 검색하는 콤보박스로 변경(목록에 없으면 그대로 입력해 새 위치 등록), 등록 화면 가로 폭을 전체 폭에서 약 2/3(최대 980px)로 축소 · v1.9.55 자산 직접 등록 2차 보완(목업 Frame 79) — 모델명 드롭다운에서 모델명이 선택한 제조사명과 똑같은 더미 값(예: 제조사·모델명 모두 "TETRA")은 제외, "회사"를 폼 맨 위로 이동하고 회사에 따라 관리번호 접두문자를 자동 결정(A+에셋="A-", 파인랩="F-", 원수사="W-") — 채번(다음 순번) 계산도 같은 접두문자 안에서만 세도록 변경, "위치" 콤보박스의 데이터 소스를 기존 위치값(일부 주소 혼입)에서 소속명과 같은 조직명 목록으로 교체 · v1.9.56 VPN 장비 현황 중복 수정 — 이미 등록된 대역과 겹치는 신규 행은 노션 동기화가 자동으로 추가하지 않고 "건너뜀"으로 집계해 관리자가 직접 확인하게 함, "VPN 장비 추가/수정" 창에서 이미 등록된 대역을 입력하면 저장 전에 미리 안내(중복 의심); 중복의 진짜 원인도 함께 수정 — v1.9.46에서 대역을 "192.168.N" 전체 문자열로 저장하도록 통일했는데, 노션 동기화 함수의 normalizeBand()가 192.168.x만 끝자리 숫자로 다시 줄여 저장하는 옛날 방식이어서 기존 행과 매칭되지 못하고 동기화 때마다 같은 대역 행이 하나씩 더 생기던 버그였음(더 이상 줄이지 않고 전체 문자열 그대로 저장·매칭하도록 수정), 이미 쌓인 중복(겉보기엔 똑같아 보이지만 대역 저장 형식이 달라 단순 비교로는 못 잡던 행 포함) 정리용 SQL 제공(db/cleanup_vpn_dup_v1.9.56.sql), "지금 동기화" 옆에 "엑셀 가져오기"·"엑셀 내보내기" 버튼 추가(목업 Frame 80) — 노션 자동 동기화와는 별개로 엑셀 파일로 직접 등록·내보내기 가능, 가져오기는 저장 전 미리보기에서 이미 등록된 대역과 겹치는 행을 노란 배경 + 기본 체크 해제로 표시해 중복 유입 방지(원하면 체크해서 포함 가능) · v1.9.57 자산 관리에 "＋ 일괄 등록" 메뉴 신설(목업 Frame 81) — 양식 다운로드(빈 엑셀) · 일괄 등록하기(회사 선택 후 파일 업로드 → 미리보기에서 시리얼 번호 중복 행은 노란 배경 + 기본 체크 해제 → 체크된 항목만 등록, 관리번호 없는 행은 회사·분류·연도 기준 자동 채번), 데이터 관리의 "자산 대장" 업로드가 관리번호(자산코드) 없는 행도 더 이상 제외하지 않고 회사를 고르면 신규 등록(자동 채번)으로 처리하도록 수정(목업 Frame 82), "시리얼 번호 채우기" 카드 삭제(자산 대장 업로드가 신규 등록까지 처리하게 되어 불필요), QR코드 출력의 라벨 크기를 작게·보통·크게 고정 3개에서 "기본값"(폼텍 라벨 LS-3104, 62.7×30.1mm·27칸)과 "사용자 정의"(가로·세로·출력 장수 직접 입력, 기본값 포함 최대 5개까지 추가·삭제 가능)로 개편하고 라벨 내용을 QR+관리번호 1줄에서 QR(왼쪽, 작게)+관리번호·제조사모델명·S/N 3줄(오른쪽)로 변경(목업 Frame 83), 자산 관리 목록에서 "회사" 열 삭제(이미 회사별로 필터링되어 중복)하고 "관리번호" 다음에 "시리얼 번호" 열 추가, 자산 상세 화면에 제조년월 아래 "보증만료(제조년월+5년)"를 목록과 동일한 규칙(3개월 이내·만료=빨강)으로 자동 계산해 표시(목업 Frame 84) · v1.9.58 QR코드 출력 라벨의 관리번호·모델명·시리얼번호 글자 크기 확대(칸을 넘지 않는 선에서 더 크고 잘 보이게), 시리얼번호 줄의 "S/N" 문구 제거(번호만 표시, 없으면 "시리얼 없음"), 자산 목록 엑셀 다운로드에서 "위치" 열 삭제, 열 순서를 회사·소속명·사용자ID·사용자명·직책·관리번호·시리얼번호·자산분류·제조사·모델명·제조년월·자산상태·구매일·보증만료·컴퓨터이름·IP·MAC·OS·CPU·RAM(GB)·저장장치·그래픽카드·최종 확인·비고 순으로 변경, 엑셀 내보내기를 ExcelJS 기반으로 다시 만들어 상단 헤더(진한 녹색)를 틀 고정(스크롤해도 계속 보임)하고 전체 테두리·열 너비를 정리해 어떤 회사 필터(전체 포함)로 내보내도 동일하게 깔끔한 형식으로 통일, 회사별 관리번호 접두문자 중 원수사를 "W"에서 "OA"로 변경(신규 등록·일괄 등록·자산 대장 업로드 자동 채번 모두 적용, 기존에 이미 "W-"로 등록된 자산은 그대로 유지) · v1.9.59 자산 관리·IP 대장·VPN 장비 현황 등 목록에서 셀 안의 글자를 드래그로 선택한 뒤 손을 떼면 그대로 수정·상세 화면으로 이동해버리던 버그를 공통 수정(클릭 시점에 드래그로 선택한 글자가 남아 있으면 이동하지 않도록 처리, 같은 방식으로 동작하던 원격 지원·장애 접수·이력 관리·실사·RPA PC 목록에도 동일하게 적용), 자산 상세 화면의 "자산상태"를 수기 입력(텍스트)에서 자산 직접 등록과 같은 드롭다운 선택 방식으로 변경(사용중·유휴·수리중·폐기·접수 + 기존에 실제로 쓰인 값), 자산 관리의 통합 검색(상단 전체 검색·자산 관리 화면 안 검색 모두)에서 "시리얼 번호"와 "최종 확인"이 검색 대상에서 빠져 있던 것을 추가해 목록·엑셀에 있는 모든 항목(회사·소속명·사용자ID·사용자명·직책·관리번호·시리얼번호·자산분류·제조사·모델명·제조년월·자산상태·구매일·보증만료·컴퓨터이름·IP·MAC·OS·CPU·RAM(GB)·저장장치·그래픽카드·최종 확인·비고)으로 검색되도록 수정 · v1.9.60 메인 관리자에 한해 자산 상세 화면의 관리번호·자산분류·제조사·모델명·제조년월도 직접 수정 가능하도록 변경(일반 관리자·조회 전용 계정은 지금처럼 읽기 전용), 관리번호를 바꾸면 그 번호를 참조하던 연결 PC·모니터 연결·연결된 모니터가 가리키는 PC 번호·변경 이력·실사 항목·지원 요청까지 새 번호로 함께 옮겨 끊어지지 않게 하고, 이미 쓰이고 있는 관리번호로는 바꿀 수 없도록 저장 전 확인, 데이터 관리의 자산 대장·인사 대장 업로드 화면에서 "미리보기"가 파일을 올린 뒤 바로 보이도록 "회사 지정" 위쪽으로 위치 변경 · v1.9.61 데이터 관리의 자산 대장·인사 대장 업로드 카드 끝에 "현재 적용된 파일" 한 줄 추가(파일명·적용 날짜 표시) — 인사 대장은 기존 적용 이력을, 자산 대장은 새로 이력 관리(감사 로그)에 남긴 업로드 파일명을 가져와 보여줌, 한 번도 업로드한 적이 없으면 표시되지 않음 · v1.9.62 인사 정보에 "엑셀 자동 퇴사 처리 제외" 기능 추가(db/update_v1.9.62.sql 실행 필요) — 수정 화면에서 메인 관리자만 체크할 수 있고, 체크된 사번은 인사 대장을 새로 올려도 명단에서 빠지는 것만으로는 퇴사 처리되지 않고 재직 유지되며(목록에 "자동 제외" 표시, 미리보기에도 "자동 제외 · 재직 유지"로 별도 표시) 이후 퇴사 처리는 메인 관리자만 할 수 있음(파인랩 등 사내 인사 명단에 없는 인원 대상), 인사 정보에 "부서이동" 탭 신설 — 자산 대장에 적힌 소속과 인사 정보상 소속이 달라진 사람을 모아 보여주고 [자산 이동 처리]로 연동 자산의 소속·직책을 인사 기준으로 한 번에 반영, 자산 관리 목록에 "인사 상태"·"처리" 열 추가(목업 Frame 88) — 사용자 ID가 퇴사자이면 "퇴사" 표시와 [회수 처리](사용자를 비우고 자산상태를 유휴로 변경, 연결 PC 연동도 해제), 부서이동 대상이면 "이동" 표시와 [자산 이동 처리]를 보여주고 "인사 상태" 필터 드롭다운도 추가 · v1.9.63 인사 정보 "부서이동" 탭에 "전체 일괄 자산 이동 처리" 버튼 추가(목업 Frame 89) — 목록에 남아있는 모든 사람(그 시점 기준)의 연동 자산 소속·직책을 한 번에 인사 정보 기준으로 반영, 처리 중 진행 상황을 버튼에 "처리 중… (n/전체)"로 표시, 일부가 실패해도 나머지는 계속 처리하고 끝에 "N명 처리 완료, N명은 처리하지 못했습니다"로 안내(실패한 사람은 목록에 남아 개별 [자산 이동 처리]로 재시도 가능), 자산별 변경 이력은 기존과 동일하게 건건이 기록됨, 목록은 실시간 재계산이라 이미 개별 처리해 둔 사람은 자동으로 제외되어 중복·되돌림 없음 · v1.9.64 인사 정보 "부서이동" 탭에 퇴사자 탭과 같은 형식의 "처리 이력" 구역 추가(목업 Frame 90, SQL 실행 불필요) — 기간 선택(이번 달·지난 달·최근 3개월·올해·직접 선택)·월별 추이·엑셀 내려받기와 함께 사번·이름·이전 소속·새 소속·이동(처리)일·처리 방법(개별/일괄)·연동 자산 건수를 한 표로 보여줌, 새 테이블 없이 자산을 바꿀 때마다 이미 남아있던 "부서이동 반영" 변경 이력(자산 상세의 "변경 이력"과 같은 원본)을 사번·처리일 단위로 모아 재사용하는 방식이라 일반 관리자도 열람 가능 · v1.9.65 itmgr.aplusga.com 장애 이력(3,830건) 이관 완료(접수번호 전체 A- 접두어로 통일, 신규 생성 트리거도 동일 적용), "장애 처리" 목록 열 구성을 접수번호·접수시간·회사·소속·요청자·직책·장애유형(대)·장애유형(소)·접수내용·처리내용·담당자·상태로 재구성하고 50건 단위 페이지네이션 추가, 분류체계(장애유형 대/소)를 참고 이미지 기준으로 전면 교체, "장애 접수 등록" 화면에 닫기(✕) 버튼 추가 및 "상세내용"을 "접수 내용"으로 변경, "처리 이력"·"상태 변경" 팝업과 목록 우측 상세 패널을 회사·소속 / 요청자·직책 / 연락처·사용자 ID(사번) / 희망일·분류 그룹 카드 스타일로 재정리, 자산 관리·IP 대장·인사 정보·이력 관리·장애 처리 목록의 하단 페이지 영역을 번호 클릭형(이전·1·2·3…·다음)으로 통일하고 자산 관리·인사 정보 페이지당 표시 건수를 IP 대장과 같은 50건으로 변경, 사이드바를 다크 차콜 + 블루 포인트 테마로 변경하고 상단 로고를 중앙 정렬·버전 번호를 우측 정렬로 수정 · v1.9.66 "장애 처리" 목록 로드가 .limit(2000) 단건 호출이라 Supabase Max Rows(1,000건) 설정에 걸려 1,000건만 표시되던 버그 수정(fetchAll 페이지네이션 적용, 3월부터의 전체 데이터가 정상 표시됨), 사이드바 로고+버전을 하나의 묶음으로 가운데 정렬하고 색상을 v1.9.65 다크 차콜에서 기존 네이비(#14233a)+하늘색 포인트 테마로 복귀, 장애 목록 우측 상세 패널·상태 변경·처리 이력 팝업의 회사·소속/요청자·직책/희망일·분류 묶음 표시를 항목별 한 줄씩으로 전면 분리하고 처리 내용 글씨 크기 축소, 장애 목록에서 행을 더블클릭하면 읽기전용 "처리 이력" 대신 장애 접수 등록과 같은 폼(사용자ID~접수내용)에 신규 "처리 내용" 입력칸을 더해 그 자리에서 바로 수정·저장 가능(단일 클릭 시 우측 상세 패널 동작은 기존과 동일, 조회 전용 계정은 종전처럼 읽기전용 이력 유지), 대시보드 "장애 처리 현황" 카드의 "접수대기" 알약을 "접수"로 변경하고 알약을 누르면 해당 상태 최신 5건(최신순)을 카드 안에 바로 표시(기본값 접수), "장애 처리" 목록 화면의 "접수대기" KPI·탭 명칭도 "접수"로 통일,  itmgr.aplusga.com 완료건 3,857건의 "처리 내용"을 재수집해 접수일자·접수내용 매칭으로 일괄 백필(SQL 별도 제공) · v1.9.67 장애 처리·데이터 관리·이력 관리 목록에서 페이지 자체가 목록과 함께 이중으로 스크롤되던 문제 수정(목록 내부 스크롤 높이를 남은 화면 높이에 맞춰 자동 계산, 페이지 자체는 스크롤 없이 한 화면에 보이도록 개선), 장애 처리 목록 열 폭을 비율 배분으로 재조정하고 우측 상세 패널 폭도 320px→260px로 축소해 가로 스크롤 없이 보이도록 수정, 장애 목록 우측 상세 패널에서 "처리 내용"이 접수 내용과 별도로 두 번 표시되던 중복을 제거하고 "접수 내용" 아래로 위치 이동, itmgr 이관 건 등 접수 당시 직책이 비어 있던 장애 접수 건은 인사 정보(사번, 없으면 이름·소속 일치)에서 직책을 찾아 목록·상세 패널·수정 폼에 자동으로 채워 표시, "장애 접수 등록" 화면 우측 상단의 닫기(✕) 아이콘을 없애고 하단 [접수 등록] 버튼 옆에 [닫기] 버튼 추가 · v1.9.68 장애 처리·데이터 관리·이력 관리에서 v1.9.67 수정만으로는 여전히 페이지 스크롤이 남아있던 문제(우측 상세 패널 등 옆 영역이 길어지면 행 전체 높이가 늘어나 버리던 원인)를 근본적으로 해결 — 목록·옆 패널을 감싸는 영역 자체를 남은 화면 높이로 고정하고 그 안에서만 각각 스크롤되게 변경, 자산 관리·IP 대장·인사 정보·관리자 목록에도 동일하게 적용(페이지 스크롤 전면 제거) · 장애 처리 목록에서 소속에 남아있던 "[원본분류:…]" 접두어 삭제(장애유형 대/소에 이미 반영되어 중복 — 목록·상세 패널·수정 폼·엑셀 모두) · 장애 처리 목록에서 행을 클릭(상세 보기)하면 화면이 다시 그려지며 스크롤이 맨 위로 튕기던 버그 수정(클릭 전 스크롤 위치를 그대로 유지) · 장애 처리 상세 패널의 "담당자" 표시를 밋밋한 텍스트에서 알약 배지로 바꿔 가독성 개선 · v1.9.69 장애 처리 상세 패널의 "접수번호"/"접수일시"를 2줄 카드(figpair)에서 다른 항목과 동일한 1줄(figrow)로 통일, "분류"를 "분류(대)"/"분류(소)" 2줄로 분리 표시 · itmgr 이관 건 접수내용 앞부분에 중복 기재된 소속명/사용자명(TFA·EM·프로 등 호칭 포함)/연락처를 찾아 제거하고 실제 요청 내용만 남기도록 수정(목록·상세 패널·접수 수정 폼·엑셀 모두, 연락처 번호가 없는 건은 유지) · 사용자 ID(사번) 형식 검증 추가(숫자 8자리, 1/2/7/8/9로 시작) — itmgr 이관 건 등 형식에 안 맞는 값(예: itmgr 내부 ID "4600")은 사번으로 표시하지 않고 "—"로 처리,  · v1.9.70 "장애 접수 등록"·"접수 수정" 화면 목업 반영 — 닫기 버튼을 접수 등록과 동일한 크기·위치(오른쪽)로 변경, 두 화면 모두 2개 카드 섹션(신청자 정보/장애 내용)으로 더 깔끔하게 재정리, 항목 순서를 사용자ID·사용자명·회사·소속명·직책·연락처·분류(대)·분류(소)·희망일·담당자(접수 등록만)·접수내용·처리내용 순으로 통일, 사용자ID·사용자명을 모두 인사 정보에서 검색 가능한 콤보박스로 변경(이름으로 찾아도 사번·소속·직책이 함께 자동 입력), 소속명도 장애 접수 등록처럼 언제나 전체 부서를 검색할 수 있는 콤보박스로 변경(접수 수정에도 동일 적용), "장애 접수 등록"에 선택 입력 "처리 내용" 칸 신설(접수 시점에 이미 처리된 경우 바로 기록 가능, 비워두면 기존과 동일) · v1.9.71 "장애 접수 등록" 화면 목업 2차 반영 — 담당자 드롭다운 아래 안내 문구("전산지원파트 인사 정보 기준…") 삭제, 선택 입력 "처리 내용" 칸 삭제(접수 등록은 다시 접수 내용까지만 받음), 닫기 버튼을 테두리형에서 접수 등록과 동일한 크기·글씨의 알약형(pill) 빨간색(#EF4444) 버튼으로 교체하고 위치를 접수 등록 오른쪽으로 이동, 담당자 목록을 인사 정보 가나다순 자동 목록에서 지정 순서 고정 목록(배병욱 파트장→김형범 차장→김명건 프로→안재우 대리→주정기 대리→이남규 대리→김동민 프로)으로 변경하고 각 항목에 "전산지원파트 이름 직책" 형식 표시 적용, 장애 처리 목록 우측 상세 패널과 "상태 변경" 모달의 담당자 표시·선택도 동일한 지정 순서·형식으로 통일(상태 변경은 자유 입력에서 드롭다운으로 변경) · v1.9.72 "장애 접수 등록"·"접수 수정" 화면 버튼 통일(목업 반영) — "접수 등록"·"닫기"·"접수 수정"의 "저장"·"취소" 버튼을 모두 같은 크기(높이 38px)·모양(알약형)으로 통일(이전 버전에서 "접수 등록" 버튼만 기본 크기로 남아 "닫기"와 크기가 어긋나 있던 부분 포함 일괄 정리), 접수 수정 화면 버튼 순서를 저장(파란)→취소(빨간)으로 접수 등록과 동일하게 변경 · v1.9.73 사이드바 메뉴 글씨 시인성 개선(목업 제안 B 채택) — 비활성 메뉴 글씨를 #9FD3FF(400 계열)에서 #E3F2FF(600, 더 밝고 두껍게)로 변경, 선택된 메뉴(예: 대시보드) 배경을 #1E3A5F 단색에서 #22507E + 은은한 안쪽 테두리로 강화하고 좌측 강조바를 3px→4px(#4FC3FF)로 확대해 선택 상태가 더 또렷하게 보이도록 개선 · v1.9.74 "장애 처리" 화면에 자산 관리와 동일한 통합 검색창 추가(목업 반영) — "+ 장애 접수" 버튼 오른쪽에 검색창을 배치해 접수번호·접수시간·사용자ID·사용자명·회사명·소속명·직책·연락처·분류(대)·분류(소)·담당자·접수내용·처리내용 13개 항목을 한 번에 검색, 검색 중에는 "전체" 탭이 "전체 N (검색결과)"로 바뀌고 나머지 탭(접수/진행중/완료/오늘 접수)도 검색 결과 안에서 다시 필터링되며 검색어를 지우면 기존 전체 건수·탭으로 복귀, 일치한 셀은 노란색으로 강조 표시(자산 관리 통합 검색과 동일한 방식)'],
+      ['버전 이력', 'v1.9.15 IP 관리 1차(요약/IP 대장/대역 현황, 점검 자동계산) · v1.9.16 2차(RPA PC 탭, 엑셀 내보내기 10개 시트 — 수식/드롭다운/조건서식/시트보호 없이 값만 제공) · v1.9.17 3차(요약 도넛 16개 확장, 대시보드 3칸, IP 대장 본부/부문 열, 대역 현황 접기/펼치기) · v1.9.18 일반 관리자 OTP 필수화, 요약 도넛 4열·대역 현황 3열, 로고 링크·본부/팀 표시 · v1.9.19 IP 대장 열을 팀/파트로 변경, 로그인 OTP 화면 정리 · v1.9.20 자산 관리·IP 대장·인사 정보·이력 관리·관리자 표 헤더 고정 · v1.9.21 IP 관리 용어를 인사 정보 기준(조직명·본부/부서)으로 통일 · v1.9.22 인사 정보 목록 열 순서 변경(본부/팀·조직명을 앞으로) · v1.9.23 IP 관리 소속 목록에서 속초사업단 숨김(데이터는 유지) · v1.9.24 IP 대장 검색 대상에 본부/부서·조직명 추가(버그 수정) · v1.9.25 IP 대장 필터에 조직명 검색형 콤보박스 추가 · v1.9.26 IP 대장 기본 정렬(소속→조직명) 적용, 조직명 콤보박스에 x 지우기 버튼·재포커스시 전체 목록 추가, 인사 정보·자산 관리에도 기본 정렬 적용 · v1.9.27 자산 관리에 소속 검색형 콤보박스 추가 · v1.9.28 자산 관리 열 순서 변경(회사·소속명·사용자명·직책을 앞으로), IP 관리 대역 현황에 "다음 추천 IP" 버튼 추가(클릭마다 다음 빈 IP로 순환) · v1.9.29 자산 관리 상단 "전체 삭제…" 버튼 제거(전체 선택 ▾ 안으로만), 대시보드 막대그래프 라벨을 막대 위로 올려 긴 조직명도 안 잘리게 개선 · v1.9.30 인사 정보(재적 인원·전체 인원) 목록을 "상위 300명 스크롤" 방식에서 자산 관리와 동일한 페이지네이션(20명씩, 이전/다음)으로 변경 · v1.9.31 인사 정보 검색줄·정렬줄 한 줄로 합치고 표 높이 전용 계산(한 화면에 모두 보이게), 상단 통합 검색을 자산·IP·인사 동시 검색 드롭다운으로 전면 개편 · v1.9.32 모바일 반응형 기준폭 조정 — 600px 이하만 좁은 화면 전용 레이아웃(가로탭·통합검색 숨김) 적용, 600~1100px(태블릿·폴드 펼침 등 중간 폭)는 사이드바·통합검색·그래프 그리드 등 PC와 동일한 레이아웃 사용 · v1.9.33 VPN 대역 핑 모니터링 추가 — IP 관리 요약 화면에 대역별 핑 상태 순환 카드(5개씩, 전환 주기 설정 가능), 대역 현황 화면에서 대역별 VPN 핑 대상 IP 지정, 장애 발생 시 텔레그램 단계별 알림(1차 즉시·2차 10분·3차 30분·이후 60분마다, 복구 시 1회) · v1.9.34 통합검색 결과(자산·IP·인사정보 개별 항목) 클릭 동작 변경 — 수정 화면으로 바로 이동하던 것을 해당 화면의 목록(검색어 자동 입력)으로 이동하도록 수정 · v1.9.35 IP 관리 대역 현황에 "전체 대역 자동 등록" 버튼 추가(미설정 숫자 대역에 192.168.&lt;대역&gt;.1을 일괄 등록, 기존 설정·특수 대역은 유지), 보안 설정에 "접속 범위"(내부 접속 전용 모드) 추가 — 등록한 공인 IP/대역에서만 로그인 허용, 자신의 접속 IP가 빠진 채 저장하면 한 번 더 확인 · v1.9.36 IP 관리 대역 현황에 "전체 소속 일괄 등록" 버튼 추가(19개 소속 전체를 순회하며 미설정 숫자 대역에 .1 IP 일괄 등록), VPN 대역 핑 모니터링 카드에 이전(◀)·일시정지/재생(■/▶)·다음(▶) 버튼 추가, 같은 카드의 대역 정렬을 소속 우선에서 대역 번호 오름차순으로 변경 · v1.9.37 대시보드 하단 "PC 수집 현황" 카드를 "소속별 등록 IP"·"VPN 대역 모니터링"(요약 탭과 동일한 순환 카드)로 교체, "VPN 대역 핑 모니터링" 카드명을 "VPN 대역 모니터링"으로 간소화, 전환 주기 입력이 줄바꿈되던 문제 수정 및 이전·일시정지/재생·다음 아이콘을 정사각 중앙정렬 SVG로 교체 · v1.9.38 VPN 대역 모니터링 카드의 페이지 점(dot) 표시 제거, 표를 고정 폭(소속이 길어도 카드 틀이 흔들리지 않도록)으로 변경, 이전·일시정지/재생·다음 아이콘을 좌우 대칭으로 다시 그려 중앙정렬 개선 · v1.9.39 "VPN 대역 모니터링"을 "VPN 모니터링"으로 명칭 축약, 카드 열 너비 재배분 및 "핑 대상 IP"→"대상 IP"로 한 줄 표시, 정상/장애(응답없음) 집계 알약 추가(장애 알약을 누르면 장애만 모아보기), 이전·일시정지/재생·다음 아이콘을 더 뚜렷하게 구별되도록 교체, 원격 지원 "원격 접속 열기"를 "원격 지원 실행"으로 변경하고 제목 옆에 상시 실행 버튼 추가, 원격 지원 목록에 체크박스·선택 삭제·전체 삭제 추가, 월별 자산 현황에 회사·부서 드롭다운 추가(선택 기준으로 수량·그래프·표 재계산), 기간별 자산 변동 필터 순서를 회사→부서→분류로 재배치하고 회사 드롭다운 신규 추가 · v1.9.40 "장애 처리" 기능 신설(db/update_v1.9.40.sql 실행 필요) — 접수 등록 화면, 접수대기/진행중/완료/반려 탭과 상태 변경 모달(담당자 지정·처리 내용), 체크박스 선택/전체 삭제, 대시보드에 KPI·알약 카드 추가, 보고서에 "장애 처리 현황"(기간·회사·부서·분류·상태 필터) 신설, 사이드바에 신규 메뉴 배치(현황 점검 아래·원격 지원 위) 및 실사·인사 정보 순서 교체, VPN 모니터링 카드를 제목·알약·이전/재생/다음·전환주기·적용 버튼까지 한 줄로 정리("갱신 n분 적용"), 대역 현황에 VPN 핑 대상 해제 버튼과 체크박스 선택 해제·전체 소속 일괄 해제 추가, 사이드바 디자인을 체크박스형 아이콘에서 메뉴별 라인아이콘 + 둥근 액티브 하이라이트로 개선 · v1.9.41 대시보드에서 "최근 활동" 카드 삭제, 카드 레이아웃을 1번째 줄 부서별 자산 수·소속별 등록 IP·보증 만료·교체 알림(표 형태 그대로) 3칸, 2번째 줄 VPN 모니터링·장애 처리 현황 2칸으로 재배치 · v1.9.42 대시보드 "회사별 자산" 카드 하단의 "회사를 누르면 바뀝니다 · 상세 보기" 문구를 제목 오른쪽으로 이동, 옆의 자산 유형·자산 상태 카드가 "회사별 자산" 카드 높이에 맞춰 늘어나며 생기던 빈 여백을 제거(세 카드 모두 내용물 높이만큼만 차지) · v1.9.43 대시보드 "회사별 자산"·"자산 유형"·"자산 상태" 3개 카드의 세로 높이를 완전히 동일하게 정렬(내용은 각 카드 안에서 세로 중앙 정렬), 카드 줄 순서를 VPN 모니터링·장애 처리 현황(위) → 부서별 자산 수·소속별 등록 IP·보증 만료 교체 알림(아래)으로 변경 · v1.9.44 IP 추가·수정 창의 "조직명"을 검색형 콤보박스로 변경(IP 대장 필터와 동일 방식), 자산 직접 등록의 "제조사"를 자산분류처럼 고르거나 직접 입력하는 방식으로 변경, "회사"를 필수 선택(빨간 *, "선택 안 함" 제거)으로 변경, 관리자 메뉴 아래 "기준정보 관리" 신설(자산분류·제조사 추가·이름변경·삭제, db/update_v1.9.44.sql 실행 필요), IP 관리에 "VPN 장비 현황" 탭 신설(대역 현황과 RPA PC 사이 — 제조사·장비명·펌웨어·공인IP·S/N·EOL 등 관리, 노션 내보내기 274건 최초 적재, 자동 동기화는 미연결) · v1.9.45 VPN 장비 현황 표 열 순서/구성 수정 — 맨 앞에 "번호"(행 순번) 열 추가, "IP 대역"을 끝자리 숫자가 아닌 "192.168.N" 전체 형태로 표시, "장비종류·EOL날짜·출처" 열 제거, "S/N"과 "비고" 순서 교체(S/N을 비고보다 앞으로) · v1.9.46 VPN 장비 현황 검색창 입력 시 포커스가 끊기던 버그 수정(목록 부분만 갱신), VPN 대역 데이터 오류 수정(172.x 대역 8건이 192.168.N으로 잘못 저장·표시되던 문제 — 원본대로 복구 + 대역을 전체 문자열로 저장), VPN 장비 수정 화면 필드 재배치(대역·본사/제조사명·장비명/공인IP·S/N/펌웨어Ver·EOL날짜 각 1:1, 장비종류 제거) 및 대역을 "192.168.5"처럼 전체 입력하도록 변경, 사이드바 메뉴 글씨 시인성 개선(비활성 메뉴 밝게, 선택 메뉴 그라데이션+좌측 강조바), "내 계정"에 비밀번호 변경 추가 및 초기화된 비밀번호로 로그인 시 변경 전까지 다른 화면 사용 차단, 기준정보 관리에 "모델명" 탭 신설(제조사별로 구분 관리, 탭 순서 제조사→자산분류→모델명)과 자산 직접 등록의 모델명을 제조사에 맞는 드롭다운 선택으로 변경(미등록 모델은 기준정보 관리로 안내), 보안 설정 "해외 접속 차단"을 서버 환경변수 대신 화면 토글 스위치로 변경(db/update_v1.9.46.sql 실행 필요) · v1.9.47 메인 관리자도 "보안 설정" 화면에서 본인 비밀번호 변경 가능하도록 카드 추가(지금까지는 일반 관리자만 가능), 조회 전용 계정에 "내 계정" 메뉴를 신설하되 비밀번호 입력칸 없이 "메인/일반 관리자에게 재설정 요청" 안내만 표시 · v1.9.48 VPN 장비 현황 "지금 동기화" 버튼을 노션 자동 동기화와 실제로 연결(db/update_v1.9.48.sql, notion-vpn-sync 함수 배포 및 Secrets에 NOTION_API_KEY 등록 필요) — 노션 → 이 시스템 단방향, 노션 행 고유 ID로 매칭(오인식 방지), 직접 수정한 항목은 덮어쓰지 않음, 노션에서 지워진 행은 자동 삭제 대신 건수만 표시, 목록 상단에 "마지막 동기화" 시각 표시 · v1.9.49 IP 관리(VPN 장비 현황·IP 대장) 목록에서 "(미배정)" 행을 연한 분홍 배경 + 빨간 글씨로 강조 표시, "장애 접수 등록" 화면 전면 재배치(db/update_v1.9.49.sql 실행 필요) — "사용자 ID"를 입력하면 인사 정보를 자동 조회해 사용자명·소속명·직책을 자동 입력(일치하면 읽기 전용, 불일치하면 소속명(검색형 콤보박스)·직책(드롭다운)·사용자명을 직접 입력), "회사" 드롭다운 추가(자동 입력 대상 아님 — 같은 사번이 회사를 겸하는 경우가 있어 항상 직접 선택), "요청자/연락처"를 "연락처"로 분리해 전화번호만 입력, "담당자"를 자유 입력에서 인사 정보상 전산지원파트 재직자를 고르는 필수 드롭다운으로 변경(미지정 옵션 삭제) · v1.9.50 "상태 변경" 모달에 접수 정보(접수번호·접수일시·사용자 ID·사용자명·소속명·회사·직책·연락처·희망일·분류·상세내용)를 항목별로 표시, "처리 내용" 입력칸을 3줄→6줄로 확대, 장애 접수 목록에서 행을 더블클릭하면 접수부터 지금까지의 상태 변경 이력을 시간순 타임라인으로 보여주는 "처리 이력" 창 추가(새 테이블 없이 기존 이력 관리 로그 재활용) · v1.9.51 "장애 처리" 상태 변경·담당자 지정·처리 내용이 이력 관리(감사 로그)에 전혀 기록되지 않던 버그 수정(v1.9.40부터 있던 문제 — fault_tickets 테이블이 자동 기록 대상 목록에 빠져 있었음) — 접수 등록 이력은 그대로 남아있었고, 이번 수정 이후의 상태 변경·담당자 지정·처리 내용 입력부터 "처리 이력"에 정상적으로 쌓입니다(수정 전에 있었던 상태 변경 기록은 복구되지 않습니다) · v1.9.52 "장애 처리 — 처리 이력"을 일반 관리자도 볼 수 있도록 권한 추가(db/update_v1.9.52.sql 실행 필요) — 지금까지 이력 관리(감사 로그)는 메인 관리자만 열람 가능해 일반 관리자는 "처리 이력"이 항상 빈 화면으로 보였는데, "장애 ..."로 시작하는 이력만 일반 관리자도 추가로 볼 수 있게 DB 권한을 좁게 허용(다른 이력·"이력 관리" 메뉴는 기존처럼 메인 관리자 전용 유지) · v1.9.53 "IP 추가/수정" 창 필드 재배치(목업 Frame 77) — 소속(건물명)·층을 한 줄 2칸으로, 대역·IP 입력·"빈 IP 추천" 버튼을 한 줄 3칸으로 묶음(동작은 동일, 위치만 이동) · v1.9.54 자산 직접 등록 화면 개선(목업 Frame 78) — "제조사"를 조직명과 같은 검색형 콤보박스로 변경(선택 후에도 입력칸 클릭·▾ 화살표로 전체 목록 다시 열림, 지금까지는 백스페이스로 지워야만 다시 열렸음), "모델명" 드롭다운에 기준정보 관리 등록 모델뿐 아니라 그 제조사로 이미 등록된 자산들의 실제 모델명도 "(기존 자산)" 표시로 함께 표시(버그 수정), "위치"를 자유 텍스트에서 기존 자산 위치 전체를 검색하는 콤보박스로 변경(목록에 없으면 그대로 입력해 새 위치 등록), 등록 화면 가로 폭을 전체 폭에서 약 2/3(최대 980px)로 축소 · v1.9.55 자산 직접 등록 2차 보완(목업 Frame 79) — 모델명 드롭다운에서 모델명이 선택한 제조사명과 똑같은 더미 값(예: 제조사·모델명 모두 "TETRA")은 제외, "회사"를 폼 맨 위로 이동하고 회사에 따라 관리번호 접두문자를 자동 결정(A+에셋="A-", 파인랩="F-", 원수사="W-") — 채번(다음 순번) 계산도 같은 접두문자 안에서만 세도록 변경, "위치" 콤보박스의 데이터 소스를 기존 위치값(일부 주소 혼입)에서 소속명과 같은 조직명 목록으로 교체 · v1.9.56 VPN 장비 현황 중복 수정 — 이미 등록된 대역과 겹치는 신규 행은 노션 동기화가 자동으로 추가하지 않고 "건너뜀"으로 집계해 관리자가 직접 확인하게 함, "VPN 장비 추가/수정" 창에서 이미 등록된 대역을 입력하면 저장 전에 미리 안내(중복 의심); 중복의 진짜 원인도 함께 수정 — v1.9.46에서 대역을 "192.168.N" 전체 문자열로 저장하도록 통일했는데, 노션 동기화 함수의 normalizeBand()가 192.168.x만 끝자리 숫자로 다시 줄여 저장하는 옛날 방식이어서 기존 행과 매칭되지 못하고 동기화 때마다 같은 대역 행이 하나씩 더 생기던 버그였음(더 이상 줄이지 않고 전체 문자열 그대로 저장·매칭하도록 수정), 이미 쌓인 중복(겉보기엔 똑같아 보이지만 대역 저장 형식이 달라 단순 비교로는 못 잡던 행 포함) 정리용 SQL 제공(db/cleanup_vpn_dup_v1.9.56.sql), "지금 동기화" 옆에 "엑셀 가져오기"·"엑셀 내보내기" 버튼 추가(목업 Frame 80) — 노션 자동 동기화와는 별개로 엑셀 파일로 직접 등록·내보내기 가능, 가져오기는 저장 전 미리보기에서 이미 등록된 대역과 겹치는 행을 노란 배경 + 기본 체크 해제로 표시해 중복 유입 방지(원하면 체크해서 포함 가능) · v1.9.57 자산 관리에 "＋ 일괄 등록" 메뉴 신설(목업 Frame 81) — 양식 다운로드(빈 엑셀) · 일괄 등록하기(회사 선택 후 파일 업로드 → 미리보기에서 시리얼 번호 중복 행은 노란 배경 + 기본 체크 해제 → 체크된 항목만 등록, 관리번호 없는 행은 회사·분류·연도 기준 자동 채번), 데이터 관리의 "자산 대장" 업로드가 관리번호(자산코드) 없는 행도 더 이상 제외하지 않고 회사를 고르면 신규 등록(자동 채번)으로 처리하도록 수정(목업 Frame 82), "시리얼 번호 채우기" 카드 삭제(자산 대장 업로드가 신규 등록까지 처리하게 되어 불필요), QR코드 출력의 라벨 크기를 작게·보통·크게 고정 3개에서 "기본값"(폼텍 라벨 LS-3104, 62.7×30.1mm·27칸)과 "사용자 정의"(가로·세로·출력 장수 직접 입력, 기본값 포함 최대 5개까지 추가·삭제 가능)로 개편하고 라벨 내용을 QR+관리번호 1줄에서 QR(왼쪽, 작게)+관리번호·제조사모델명·S/N 3줄(오른쪽)로 변경(목업 Frame 83), 자산 관리 목록에서 "회사" 열 삭제(이미 회사별로 필터링되어 중복)하고 "관리번호" 다음에 "시리얼 번호" 열 추가, 자산 상세 화면에 제조년월 아래 "보증만료(제조년월+5년)"를 목록과 동일한 규칙(3개월 이내·만료=빨강)으로 자동 계산해 표시(목업 Frame 84) · v1.9.58 QR코드 출력 라벨의 관리번호·모델명·시리얼번호 글자 크기 확대(칸을 넘지 않는 선에서 더 크고 잘 보이게), 시리얼번호 줄의 "S/N" 문구 제거(번호만 표시, 없으면 "시리얼 없음"), 자산 목록 엑셀 다운로드에서 "위치" 열 삭제, 열 순서를 회사·소속명·사용자ID·사용자명·직책·관리번호·시리얼번호·자산분류·제조사·모델명·제조년월·자산상태·구매일·보증만료·컴퓨터이름·IP·MAC·OS·CPU·RAM(GB)·저장장치·그래픽카드·최종 확인·비고 순으로 변경, 엑셀 내보내기를 ExcelJS 기반으로 다시 만들어 상단 헤더(진한 녹색)를 틀 고정(스크롤해도 계속 보임)하고 전체 테두리·열 너비를 정리해 어떤 회사 필터(전체 포함)로 내보내도 동일하게 깔끔한 형식으로 통일, 회사별 관리번호 접두문자 중 원수사를 "W"에서 "OA"로 변경(신규 등록·일괄 등록·자산 대장 업로드 자동 채번 모두 적용, 기존에 이미 "W-"로 등록된 자산은 그대로 유지) · v1.9.59 자산 관리·IP 대장·VPN 장비 현황 등 목록에서 셀 안의 글자를 드래그로 선택한 뒤 손을 떼면 그대로 수정·상세 화면으로 이동해버리던 버그를 공통 수정(클릭 시점에 드래그로 선택한 글자가 남아 있으면 이동하지 않도록 처리, 같은 방식으로 동작하던 원격 지원·장애 접수·이력 관리·실사·RPA PC 목록에도 동일하게 적용), 자산 상세 화면의 "자산상태"를 수기 입력(텍스트)에서 자산 직접 등록과 같은 드롭다운 선택 방식으로 변경(사용중·유휴·수리중·폐기·접수 + 기존에 실제로 쓰인 값), 자산 관리의 통합 검색(상단 전체 검색·자산 관리 화면 안 검색 모두)에서 "시리얼 번호"와 "최종 확인"이 검색 대상에서 빠져 있던 것을 추가해 목록·엑셀에 있는 모든 항목(회사·소속명·사용자ID·사용자명·직책·관리번호·시리얼번호·자산분류·제조사·모델명·제조년월·자산상태·구매일·보증만료·컴퓨터이름·IP·MAC·OS·CPU·RAM(GB)·저장장치·그래픽카드·최종 확인·비고)으로 검색되도록 수정 · v1.9.60 메인 관리자에 한해 자산 상세 화면의 관리번호·자산분류·제조사·모델명·제조년월도 직접 수정 가능하도록 변경(일반 관리자·조회 전용 계정은 지금처럼 읽기 전용), 관리번호를 바꾸면 그 번호를 참조하던 연결 PC·모니터 연결·연결된 모니터가 가리키는 PC 번호·변경 이력·실사 항목·지원 요청까지 새 번호로 함께 옮겨 끊어지지 않게 하고, 이미 쓰이고 있는 관리번호로는 바꿀 수 없도록 저장 전 확인, 데이터 관리의 자산 대장·인사 대장 업로드 화면에서 "미리보기"가 파일을 올린 뒤 바로 보이도록 "회사 지정" 위쪽으로 위치 변경 · v1.9.61 데이터 관리의 자산 대장·인사 대장 업로드 카드 끝에 "현재 적용된 파일" 한 줄 추가(파일명·적용 날짜 표시) — 인사 대장은 기존 적용 이력을, 자산 대장은 새로 이력 관리(감사 로그)에 남긴 업로드 파일명을 가져와 보여줌, 한 번도 업로드한 적이 없으면 표시되지 않음 · v1.9.62 인사 정보에 "엑셀 자동 퇴사 처리 제외" 기능 추가(db/update_v1.9.62.sql 실행 필요) — 수정 화면에서 메인 관리자만 체크할 수 있고, 체크된 사번은 인사 대장을 새로 올려도 명단에서 빠지는 것만으로는 퇴사 처리되지 않고 재직 유지되며(목록에 "자동 제외" 표시, 미리보기에도 "자동 제외 · 재직 유지"로 별도 표시) 이후 퇴사 처리는 메인 관리자만 할 수 있음(파인랩 등 사내 인사 명단에 없는 인원 대상), 인사 정보에 "부서이동" 탭 신설 — 자산 대장에 적힌 소속과 인사 정보상 소속이 달라진 사람을 모아 보여주고 [자산 이동 처리]로 연동 자산의 소속·직책을 인사 기준으로 한 번에 반영, 자산 관리 목록에 "인사 상태"·"처리" 열 추가(목업 Frame 88) — 사용자 ID가 퇴사자이면 "퇴사" 표시와 [회수 처리](사용자를 비우고 자산상태를 유휴로 변경, 연결 PC 연동도 해제), 부서이동 대상이면 "이동" 표시와 [자산 이동 처리]를 보여주고 "인사 상태" 필터 드롭다운도 추가 · v1.9.63 인사 정보 "부서이동" 탭에 "전체 일괄 자산 이동 처리" 버튼 추가(목업 Frame 89) — 목록에 남아있는 모든 사람(그 시점 기준)의 연동 자산 소속·직책을 한 번에 인사 정보 기준으로 반영, 처리 중 진행 상황을 버튼에 "처리 중… (n/전체)"로 표시, 일부가 실패해도 나머지는 계속 처리하고 끝에 "N명 처리 완료, N명은 처리하지 못했습니다"로 안내(실패한 사람은 목록에 남아 개별 [자산 이동 처리]로 재시도 가능), 자산별 변경 이력은 기존과 동일하게 건건이 기록됨, 목록은 실시간 재계산이라 이미 개별 처리해 둔 사람은 자동으로 제외되어 중복·되돌림 없음 · v1.9.64 인사 정보 "부서이동" 탭에 퇴사자 탭과 같은 형식의 "처리 이력" 구역 추가(목업 Frame 90, SQL 실행 불필요) — 기간 선택(이번 달·지난 달·최근 3개월·올해·직접 선택)·월별 추이·엑셀 내려받기와 함께 사번·이름·이전 소속·새 소속·이동(처리)일·처리 방법(개별/일괄)·연동 자산 건수를 한 표로 보여줌, 새 테이블 없이 자산을 바꿀 때마다 이미 남아있던 "부서이동 반영" 변경 이력(자산 상세의 "변경 이력"과 같은 원본)을 사번·처리일 단위로 모아 재사용하는 방식이라 일반 관리자도 열람 가능 · v1.9.65 itmgr.aplusga.com 장애 이력(3,830건) 이관 완료(접수번호 전체 A- 접두어로 통일, 신규 생성 트리거도 동일 적용), "장애 처리" 목록 열 구성을 접수번호·접수시간·회사·소속·요청자·직책·장애유형(대)·장애유형(소)·접수내용·처리내용·담당자·상태로 재구성하고 50건 단위 페이지네이션 추가, 분류체계(장애유형 대/소)를 참고 이미지 기준으로 전면 교체, "장애 접수 등록" 화면에 닫기(✕) 버튼 추가 및 "상세내용"을 "접수 내용"으로 변경, "처리 이력"·"상태 변경" 팝업과 목록 우측 상세 패널을 회사·소속 / 요청자·직책 / 연락처·사용자 ID(사번) / 희망일·분류 그룹 카드 스타일로 재정리, 자산 관리·IP 대장·인사 정보·이력 관리·장애 처리 목록의 하단 페이지 영역을 번호 클릭형(이전·1·2·3…·다음)으로 통일하고 자산 관리·인사 정보 페이지당 표시 건수를 IP 대장과 같은 50건으로 변경, 사이드바를 다크 차콜 + 블루 포인트 테마로 변경하고 상단 로고를 중앙 정렬·버전 번호를 우측 정렬로 수정 · v1.9.66 "장애 처리" 목록 로드가 .limit(2000) 단건 호출이라 Supabase Max Rows(1,000건) 설정에 걸려 1,000건만 표시되던 버그 수정(fetchAll 페이지네이션 적용, 3월부터의 전체 데이터가 정상 표시됨), 사이드바 로고+버전을 하나의 묶음으로 가운데 정렬하고 색상을 v1.9.65 다크 차콜에서 기존 네이비(#14233a)+하늘색 포인트 테마로 복귀, 장애 목록 우측 상세 패널·상태 변경·처리 이력 팝업의 회사·소속/요청자·직책/희망일·분류 묶음 표시를 항목별 한 줄씩으로 전면 분리하고 처리 내용 글씨 크기 축소, 장애 목록에서 행을 더블클릭하면 읽기전용 "처리 이력" 대신 장애 접수 등록과 같은 폼(사용자ID~접수내용)에 신규 "처리 내용" 입력칸을 더해 그 자리에서 바로 수정·저장 가능(단일 클릭 시 우측 상세 패널 동작은 기존과 동일, 조회 전용 계정은 종전처럼 읽기전용 이력 유지), 대시보드 "장애 처리 현황" 카드의 "접수대기" 알약을 "접수"로 변경하고 알약을 누르면 해당 상태 최신 5건(최신순)을 카드 안에 바로 표시(기본값 접수), "장애 처리" 목록 화면의 "접수대기" KPI·탭 명칭도 "접수"로 통일,  itmgr.aplusga.com 완료건 3,857건의 "처리 내용"을 재수집해 접수일자·접수내용 매칭으로 일괄 백필(SQL 별도 제공) · v1.9.67 장애 처리·데이터 관리·이력 관리 목록에서 페이지 자체가 목록과 함께 이중으로 스크롤되던 문제 수정(목록 내부 스크롤 높이를 남은 화면 높이에 맞춰 자동 계산, 페이지 자체는 스크롤 없이 한 화면에 보이도록 개선), 장애 처리 목록 열 폭을 비율 배분으로 재조정하고 우측 상세 패널 폭도 320px→260px로 축소해 가로 스크롤 없이 보이도록 수정, 장애 목록 우측 상세 패널에서 "처리 내용"이 접수 내용과 별도로 두 번 표시되던 중복을 제거하고 "접수 내용" 아래로 위치 이동, itmgr 이관 건 등 접수 당시 직책이 비어 있던 장애 접수 건은 인사 정보(사번, 없으면 이름·소속 일치)에서 직책을 찾아 목록·상세 패널·수정 폼에 자동으로 채워 표시, "장애 접수 등록" 화면 우측 상단의 닫기(✕) 아이콘을 없애고 하단 [접수 등록] 버튼 옆에 [닫기] 버튼 추가 · v1.9.68 장애 처리·데이터 관리·이력 관리에서 v1.9.67 수정만으로는 여전히 페이지 스크롤이 남아있던 문제(우측 상세 패널 등 옆 영역이 길어지면 행 전체 높이가 늘어나 버리던 원인)를 근본적으로 해결 — 목록·옆 패널을 감싸는 영역 자체를 남은 화면 높이로 고정하고 그 안에서만 각각 스크롤되게 변경, 자산 관리·IP 대장·인사 정보·관리자 목록에도 동일하게 적용(페이지 스크롤 전면 제거) · 장애 처리 목록에서 소속에 남아있던 "[원본분류:…]" 접두어 삭제(장애유형 대/소에 이미 반영되어 중복 — 목록·상세 패널·수정 폼·엑셀 모두) · 장애 처리 목록에서 행을 클릭(상세 보기)하면 화면이 다시 그려지며 스크롤이 맨 위로 튕기던 버그 수정(클릭 전 스크롤 위치를 그대로 유지) · 장애 처리 상세 패널의 "담당자" 표시를 밋밋한 텍스트에서 알약 배지로 바꿔 가독성 개선 · v1.9.69 장애 처리 상세 패널의 "접수번호"/"접수일시"를 2줄 카드(figpair)에서 다른 항목과 동일한 1줄(figrow)로 통일, "분류"를 "분류(대)"/"분류(소)" 2줄로 분리 표시 · itmgr 이관 건 접수내용 앞부분에 중복 기재된 소속명/사용자명(TFA·EM·프로 등 호칭 포함)/연락처를 찾아 제거하고 실제 요청 내용만 남기도록 수정(목록·상세 패널·접수 수정 폼·엑셀 모두, 연락처 번호가 없는 건은 유지) · 사용자 ID(사번) 형식 검증 추가(숫자 8자리, 1/2/7/8/9로 시작) — itmgr 이관 건 등 형식에 안 맞는 값(예: itmgr 내부 ID "4600")은 사번으로 표시하지 않고 "—"로 처리,  · v1.9.70 "장애 접수 등록"·"접수 수정" 화면 목업 반영 — 닫기 버튼을 접수 등록과 동일한 크기·위치(오른쪽)로 변경, 두 화면 모두 2개 카드 섹션(신청자 정보/장애 내용)으로 더 깔끔하게 재정리, 항목 순서를 사용자ID·사용자명·회사·소속명·직책·연락처·분류(대)·분류(소)·희망일·담당자(접수 등록만)·접수내용·처리내용 순으로 통일, 사용자ID·사용자명을 모두 인사 정보에서 검색 가능한 콤보박스로 변경(이름으로 찾아도 사번·소속·직책이 함께 자동 입력), 소속명도 장애 접수 등록처럼 언제나 전체 부서를 검색할 수 있는 콤보박스로 변경(접수 수정에도 동일 적용), "장애 접수 등록"에 선택 입력 "처리 내용" 칸 신설(접수 시점에 이미 처리된 경우 바로 기록 가능, 비워두면 기존과 동일) · v1.9.71 "장애 접수 등록" 화면 목업 2차 반영 — 담당자 드롭다운 아래 안내 문구("전산지원파트 인사 정보 기준…") 삭제, 선택 입력 "처리 내용" 칸 삭제(접수 등록은 다시 접수 내용까지만 받음), 닫기 버튼을 테두리형에서 접수 등록과 동일한 크기·글씨의 알약형(pill) 빨간색(#EF4444) 버튼으로 교체하고 위치를 접수 등록 오른쪽으로 이동, 담당자 목록을 인사 정보 가나다순 자동 목록에서 지정 순서 고정 목록(배병욱 파트장→김형범 차장→김명건 프로→안재우 대리→주정기 대리→이남규 대리→김동민 프로)으로 변경하고 각 항목에 "전산지원파트 이름 직책" 형식 표시 적용, 장애 처리 목록 우측 상세 패널과 "상태 변경" 모달의 담당자 표시·선택도 동일한 지정 순서·형식으로 통일(상태 변경은 자유 입력에서 드롭다운으로 변경) · v1.9.72 "장애 접수 등록"·"접수 수정" 화면 버튼 통일(목업 반영) — "접수 등록"·"닫기"·"접수 수정"의 "저장"·"취소" 버튼을 모두 같은 크기(높이 38px)·모양(알약형)으로 통일(이전 버전에서 "접수 등록" 버튼만 기본 크기로 남아 "닫기"와 크기가 어긋나 있던 부분 포함 일괄 정리), 접수 수정 화면 버튼 순서를 저장(파란)→취소(빨간)으로 접수 등록과 동일하게 변경 · v1.9.73 사이드바 메뉴 글씨 시인성 개선(목업 제안 B 채택) — 비활성 메뉴 글씨를 #9FD3FF(400 계열)에서 #E3F2FF(600, 더 밝고 두껍게)로 변경, 선택된 메뉴(예: 대시보드) 배경을 #1E3A5F 단색에서 #22507E + 은은한 안쪽 테두리로 강화하고 좌측 강조바를 3px→4px(#4FC3FF)로 확대해 선택 상태가 더 또렷하게 보이도록 개선 · v1.9.74 "장애 처리" 화면에 자산 관리와 동일한 통합 검색창 추가(목업 반영) — "+ 장애 접수" 버튼 오른쪽에 검색창을 배치해 접수번호·접수시간·사용자ID·사용자명·회사명·소속명·직책·연락처·분류(대)·분류(소)·담당자·접수내용·처리내용 13개 항목을 한 번에 검색, 검색 중에는 "전체" 탭이 "전체 N (검색결과)"로 바뀌고 나머지 탭(접수/진행중/완료/오늘 접수)도 검색 결과 안에서 다시 필터링되며 검색어를 지우면 기존 전체 건수·탭으로 복귀, 일치한 셀은 노란색으로 강조 표시(자산 관리 통합 검색과 동일한 방식) · v1.9.75 itmgr.aplusga.com 서비스 종료(2026-12-04 예정)에 따라 "폐기/교체/신규 신청" 기능 신설(db/update_v1.9.75.sql, 이관 데이터는 db/update_v1.9.75_data.sql 순서대로 실행 필요) — 사이드바에 교체 신청→신규 신청→폐기 신청 메뉴 추가(공용 테이블 requests, req_type으로 구분·기존 fault_tickets는 그대로 유지), 접수번호는 장애(A-, 기존 유지)와 겹치지 않게 폐기 D-/교체 R-/신규 N- 접두어로 자동 채번(itmgr 이관 건은 원본 note_id 그대로 사용), 목록·통합검색·탭·페이지네이션은 장애 처리와 동일한 구성, 대상 자산·완료 시 신규 배정 자산은 자유 입력 대신 자산대장을 검색해 고르는 콤보박스로 선택(완료 처리 시 자동 기록), 처리 단계는 장애 처리처럼 단일 "상태 변경"으로 단순화(itmgr의 처리→승인 2단계 미채택), itmgr 과거 이력 195건(폐기 81·교체 27·신규 87) 이관, 직책에 "마케팅상무" 추가(마케팅이사 위), 장애 처리 통합검색 입력창 위치를 "+ 장애 접수" 버튼 바로 뒤로 수정, "+ 장애 접수"를 페이지 이동 대신 목록 위 팝업으로 변경'],
       ['이 엑셀과 v1.7(이전 수기 파일)의 차이', '예전 파일의 수식·드롭다운·시트보호는 웹 시스템이 대신하므로 이 엑셀에는 값만 들어있습니다. [대역마스터]는 선택식 1~254 격자 대신 소속·대역별 집계표로 제공됩니다.']
     ];
     var r = 5;

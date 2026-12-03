@@ -84,7 +84,7 @@ textarea{height:70px;padding:8px 10px;width:100%}
 /* v1.9.67: 장애 처리 목록 — 가로 스크롤 없이 한 화면에 맞도록 열 폭을 고정 비율로 배분 */
 .tbl-fixed{table-layout:fixed}
 .tbl-fixed td{white-space:normal;word-break:break-all}
-.cw3{width:3%}.cw5{width:5%}.cw6{width:6%}.cw7{width:7%}.cw8{width:8%}.cw15{width:15%}
+.cw3{width:3%}.cw5{width:5%}.cw6{width:6%}.cw7{width:7%}.cw8{width:8%}.cw15{width:15%}.cw18{width:18%}
 .mono{font-family:Consolas,monospace}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
 .tabs{display:flex;border-bottom:1px solid #e0e0e0;margin:12px 0}
