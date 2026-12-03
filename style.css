@@ -6,11 +6,11 @@ a{color:#0f6cbd;text-decoration:none}
 .side{width:208px;flex:none;background:#14233a;padding-top:10px;display:flex;flex-direction:column}   /* v1.9.66: 목업 검토 후 기존 네이비+하늘색 포인트 테마로 복귀 */
 .brand{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 18px 16px;font-size:15px;font-weight:700;color:#fff;cursor:pointer}.brand:hover{color:#fff;opacity:.85}.brand span{color:#9FD3FF;font-size:11px;font-weight:600}   /* v1.9.66: 로고+버전을 한 묶음으로 가운데 정렬 */
 .nav{padding:0 10px}
-.nav a{display:flex;align-items:center;gap:11px;height:34px;padding:0 12px;margin-bottom:1px;border-radius:8px;color:#9FD3FF;font-size:12.5px;font-weight:500;border-left:3px solid transparent}   /* v1.9.66: 기존 네이비 테마 복귀 */
+.nav a{display:flex;align-items:center;gap:11px;height:34px;padding:0 12px;margin-bottom:1px;border-radius:8px;color:#E3F2FF;font-size:12.5px;font-weight:600;border-left:4px solid transparent}   /* v1.9.73: 비활성 글씨 시인성 개선(목업 제안 B 채택) — #9FD3FF/500→#E3F2FF/600 */
 .nav a:hover{background:#1E3A5F;color:#fff}
-.nav a.on{background:#1E3A5F;color:#fff;font-weight:700;position:relative;box-shadow:none;border-left:3px solid #4aa3ff}   /* v1.9.66: 기존 네이비 테마 복귀(좌측 강조바) */
+.nav a.on{background:#22507E;color:#fff;font-weight:700;position:relative;box-shadow:inset 0 0 0 1px rgba(79,195,255,.25);border-left:4px solid #4FC3FF}   /* v1.9.73: 선택 메뉴 대비 강화(목업 제안 B 채택) — 배경 #1E3A5F→#22507E + 테두리, 강조바 3px→4px #4FC3FF */
 .nav a.on::before{display:none}
-.nav a .navic{width:15px;height:15px;flex:none;color:#9FD3FF}
+.nav a .navic{width:15px;height:15px;flex:none;color:#E3F2FF}
 .nav a:hover .navic{color:#fff}
 .nav a.on .navic{color:#fff}
 .nav .soon{display:flex;align-items:center;justify-content:space-between;height:30px;padding:0 12px;color:#6B96C2;font-size:11.5px}
