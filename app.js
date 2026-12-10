@@ -1242,6 +1242,8 @@
   function fmtGB(gb) { if (gb == null) return '—'; return gb >= 1024 ? (gb / 1024).toFixed(1) + ' TB' : Math.round(gb) + ' GB'; }
   function autoCollectExtraHtml(a, d) {
     if (!d || (d.manufacturer == null && d.model == null && d.serial_no == null && d.last_boot == null && d.disk_free_gb == null && d.av_name == null && d.license_status == null)) return '';
+    // v1.9.85: kv()는 pageDetail 안의 지역 함수라 바깥인 여기서는 못 쓰므로, 같은 마크업으로 동일하게 다시 정의
+    function kv(k, v) { return '<div class="kv"><div class="k">' + k + '</div><div class="v">' + (v == null || v === '' ? '—' : v) + '</div></div>'; }
     var h = '';
     var dMM = ((d.manufacturer || '') + ' ' + (d.model || '')).trim(), aMM = ((a.manufacturer || '') + ' ' + (a.model || '')).trim();
     var mmMismatch = dMM && aMM && dMM.toLowerCase() !== aMM.toLowerCase();
