@@ -1,4 +1,4 @@
-/* IT 자산관리시스템 v1.9.86 - 관리자 웹 (정적 페이지, Supabase 연동)
+/* IT 자산관리시스템 v1.9.87 - 관리자 웹 (정적 페이지, Supabase 연동)
    v1.9.15: "IP 관리" 메뉴 1차 — IP 대장(요약/목록/대역 현황), 점검(자동) 계산, 조회 전용 마스킹.
    v1.9.16: "IP 관리" 2차 — RPA PC 탭, 엑셀 내보내기(ExcelJS, 10개 시트, 값만/서식·보호 없음), 요약 도넛차트.
    v1.9.17: IP 요약 도넛 카드 16개(속초사업단·전략채널지원파트·본사직할 제외)로 확장, 대시보드 하단 3칸(소속별 등록 IP 카드 추가),
@@ -544,7 +544,7 @@
     }).join('');
     var soon = ['소프트웨어·라이선스', '수명주기·보증', '신청·승인'].map(function (t) { return '<div class="soon">' + t + '<i>예정</i></div>'; }).join('');
     $app.innerHTML = (DEMO ? '<div class="demo">데모 모드 — 예시 데이터이며 저장되지 않습니다. config.js 에 Supabase 정보를 넣으면 실제 데이터가 표시됩니다.</div>' : '') +
-      '<div class="layout"' + (DEMO ? ' style="height:calc(100vh - 26px)"' : '') + '><div class="side"><a class="brand" href="https://bkmobility.github.io/itasset/">IT Asset<span>v1.9.86</span></a><div class="nav">' + nav + '<div class="sep">다음 버전</div>' + soon + '</div></div>' +
+      '<div class="layout"' + (DEMO ? ' style="height:calc(100vh - 26px)"' : '') + '><div class="side"><a class="brand" href="https://bkmobility.github.io/itasset/">IT Asset<span>v1.9.87</span></a><div class="nav">' + nav + '<div class="sep">다음 버전</div>' + soon + '</div></div>' +
       '<div class="main"><div class="top"><div class="gswrap"><input type="search" id="gs" class="gs" autocomplete="off" placeholder="통합 검색 (자산·IP·인사 전체) (Enter)" value="' + esc(F.q) + '"><div class="gsdrop" id="gsdrop" style="display:none"></div></div><a class="btn sm qrtop" href="#/scan" title="자산 QR 스티커 스캔 (모든 전산장비)">▣ QR 스캔</a><div class="sp"></div><div class="who" title="' + esc(adminLabel()) + '">' + whoHtml() + '</div>' + (DEMO ? '' : '<button class="btn sm" id="logout">로그아웃</button>') + '</div><div class="content" id="view">' + (isViewer() ? '<div class="vbanner">조회 전용 계정입니다. 수정·업로드·처리·QR 출력 기능은 사용할 수 없습니다.</div>' : '') + html + '</div></div></div>';
     document.body.classList.toggle('viewer', isViewer());
     var gs = $('#gs'), gsdrop = $('#gsdrop');   // v1.9.31: Frame 28 — 통합 검색(자산·IP·인사 동시 검색) 드롭다운
@@ -1310,6 +1310,19 @@
       '<div class="card" style="margin-top:12px"><h3>변경 이력</h3>' + (hist.map(function (h) { return '<div class="hist"><span class="d"></span><span class="t">' + esc(ymd(h.created_at) + ' ' + hm(h.created_at)) + '</span><span>' + esc(h.detail) + '</span></div>'; }).join('') || '<div class="note">이력이 없습니다.</div>') + '</div>');
     $('#qr').onclick = function () { printQr([no]); };
     if (!vw) bindAssetEmpDeptCombo('f_', { titleId: 'f_title' });   // v1.9.77(목업 Frame 12): 사용자ID·사용자명·소속명 인사DB 검색 콤보
+    // v1.9.87(목업 25번, 동일 버전 추가 — exe v1.9.87과 버전 통일): 자산상태를 "사용중"→"유휴"로 바꾸면 사용자를 사전 정의된 "전산지원창고"(사번 99999999)로 자동 전환
+    // — 새 매칭 로직을 만들지 않고, 위 bindAssetEmpDeptCombo가 이미 걸어 둔 uid.oninput(사번 입력 시 인사DB 자동 조회→소속명/직책/위치 연쇄 입력)을 그대로 재사용한다.
+    (function () {
+      var sEl = $('#f_status'); if (!sEl || vw) return;
+      var prevStatus = sEl.value;
+      sEl.onchange = function () {
+        if (prevStatus === '사용중' && this.value === '유휴') {
+          var uidEl = $('#f_user_id');
+          if (uidEl) { uidEl.value = '99999999'; uidEl.oninput(); }   // 반대 방향(유휴→사용중)은 자동 처리하지 않음, 입력 후에도 직접 수정 가능
+        }
+        prevStatus = this.value;
+      };
+    })();
     bindMonCard(a, function () { pageDetail(no); });
     var ul = $('#unlink'); if (ul) ul.onclick = async function () { if (!confirm('연결을 해제할까요?')) return; try { await dbLink(d.id, null); await dbHistory(no, 'link', '연결 해제 (수동)', d.id); pageDetail(no); } catch (er) { fail(er); } };
     $('#save').onclick = async function () {
@@ -6144,7 +6157,7 @@
   function xSheetGuide(wb) {
     var ws = wb.addWorksheet('사용안내', { views: [{ showGridLines: false }] });
     ws.getColumn(1).width = 3; ws.getColumn(2).width = 26; ws.getColumn(3).width = 96;
-    xTitle(ws, 'B2', 'IP 관리 시스템 v1.9.86', 20);
+    xTitle(ws, 'B2', 'IP 관리 시스템 v1.9.87', 20);
     xSub(ws, 'B3', '전국 사업본부·사업단 IP 통합 관리 · ' + ymd(new Date()) + ' 기준 데이터 (엑셀 내보내기 스냅샷)');
     var guide = [
       ['핵심 규칙', '입력은 관리자 웹의 [IP 관리] 메뉴에서만 합니다. 이 엑셀 파일은 내보낸 시점의 스냅샷이며, 여기서 고쳐도 시스템에는 반영되지 않습니다.'],
